@@ -15,6 +15,7 @@ Reins is developed in one repository, [offensiveadhd/reins](https://github.com/o
 | [`packages/mcp`](https://github.com/offensiveadhd/reins/tree/main/packages/mcp) | The MCP adapter and the `reins-mcp` command. |
 | [`packages/kit`](https://github.com/offensiveadhd/reins/tree/main/packages/kit) | The single entry point for browser projects. |
 | [`packages/electron`](https://github.com/offensiveadhd/reins/tree/main/packages/electron) | Electron: a window as a surface over a `MessagePort`, and the `reins-electron` command. |
+| [`packages/tab`](https://github.com/offensiveadhd/reins/tree/main/packages/tab) | Any tab: the browser extension, the page code to paste or load, and the `reins-tab` command. |
 | [`conformance`](https://github.com/offensiveadhd/reins/tree/main/conformance) | The conformance suite and test vectors. |
 | [`examples/kiosk`](https://github.com/offensiveadhd/reins/tree/main/examples/kiosk) | Brew Kiosk, the demo app, a scripted agent, and the in-tab example. |
 | [`examples/electron`](https://github.com/offensiveadhd/reins/tree/main/examples/electron) | Notes, an Electron app that is a surface, and the same app adopted. Installs Electron by itself; not a workspace. |
@@ -34,6 +35,7 @@ npm test               # every test
 npm run test:conformance
 npm run test:package   # pack, install into an empty project, import, type-check
 npm run test:electron  # opt-in: a real Electron, after npm install in examples/electron
+npm run test:tab       # opt-in: the extension, pasted code and loaders in a real Chromium
 ```
 
 CI runs all of these on Ubuntu and Windows. Tests run against the package sources, so no build is needed before `npm test`.
@@ -143,8 +145,18 @@ await driver.connect();
 usage: reins-hub [--port 7346] [--profile open|guarded|kiosk] [--allow-origin <origin>]...
                  [--config hub.json] [--token-file <path>] [--audit <path>] [--audit-key-file <path>]
                  [--surface-key <appId>=<path>]... [--require-key] [--no-announce]
-                 [--agent <kid>=<path>]... [--no-surface-sockets]
+                 [--agent <kid>=<path>]... [--no-surface-sockets] [--allow-extension <id>]...
+                 [--allow-paste] [--paste-key-file <path>]
 
+--allow-paste lets a page in that carries a pass: the code that "reins-tab paste" prints
+for a tab's console holds one, made on this machine and good for ten minutes and one
+site. Such a page is admitted when it is a page of the web, also one that no
+--allow-origin names. The key that signs passes is kept in a file next to the token
+file, or in the one --paste-key-file names.
+--allow-extension lets the Reins browser extension with that id bring in tabs: the
+person hands a tab over in the browser, and the extension carries it to this hub. Such
+a tab is admitted when it shows a page of the web, also one that no --allow-origin
+names. The extension's window shows its id.
 --agent adds a credential of its own for one agent, with its key in that file (created
 when missing): the agent then starts with --kid <kid> --token-file <path>. The first
 --agent replaces the default token file; --token-file, when given too, stays the

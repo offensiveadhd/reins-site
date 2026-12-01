@@ -102,7 +102,7 @@ node "$HOME/.reins/reins.mjs" chat-serve --preface integrations/chat-serve/prefa
 
 ```text
 usage: reins-tools <tool> [arguments] [options]
-       reins-tools up --allow-origin <origin>... | status | stop | down | setup
+       reins-tools up [--allow-origin <origin>]... [--allow-extension <id>]... [--allow-paste] | status | stop | down | setup
        reins-tools chat-serve [options] --exec <command> [args...]
 
 tools, the same ten the MCP adapter has (the reins_ prefix may be left out):
@@ -125,7 +125,9 @@ arguments: the tool's arguments as one JSON object, given as
 
 commands:
   up       start a hub in the background unless one is running; --allow-origin names the
-           page's origin, --profile open|guarded|kiosk (default guarded), --port
+           page's origin, --allow-extension the id of the Reins browser extension that
+           may bring in tabs, --allow-paste takes pages that carry a pass (the code
+           reins-tab paste prints), --profile open|guarded|kiosk (default guarded), --port
   status   what is running: the hub, this session, the launcher
   stop     end this session; the page shows the agent has left
   down     stop a hub that `up` started

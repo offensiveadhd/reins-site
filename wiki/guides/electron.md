@@ -11,6 +11,7 @@ An Electron window is a Chromium page, so everything Reins does in a browser tab
 | An Electron app you are writing | `@offensiveadhd/reins/electron` | a `MessagePort` from the main process |
 | An Electron app somebody else wrote | `reins-electron -- <executable>` | the app's debugging connection |
 | A web app in a browser tab | the driver, as in the [README](https://github.com/offensiveadhd/reins/blob/main/README.md#make-an-app-drivable) | `ws://127.0.0.1:7346` |
+| A browser tab somebody else's site is in | the browser extension, or pasted code: [docs/TAB.md](../reference/tab-guide.md) | the extension, or the page's own socket |
 
 This page is about the first row. For the second, see [Adopt an Electron app](./adopting-an-electron-app.md).
 

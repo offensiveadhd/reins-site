@@ -16,6 +16,7 @@
 | `@offensiveadhd/reins/electron` | An Electron window as a surface: `reinsMain`, `preloadPath` | Electron main process |
 | `@offensiveadhd/reins/electron/renderer` | The page half, `electronLink` | Electron page |
 | `@offensiveadhd/reins/electron/adopt` | Adopting an app through its debugging connection | Node |
+| `@offensiveadhd/reins/tab` | Any tab: the texts to paste, the loader, where the extension is | Node |
 
 The signatures on this page are taken from section 15 of the specification when the site is built. There, the packages go by their internal names: `@reins/driver` is `@offensiveadhd/reins/driver`, and so on.
 
@@ -29,6 +30,7 @@ createDriver(options: {
   hub?: string                       // ws URL, default ws://127.0.0.1:7346
   link?: Link                        // use this link instead of a WebSocket
   key?: string                       // surface key, when the hub requires one
+  pass?: string                      // a pass for the hub (section 3): offered whenever the driver dials
   policy?: PolicyInput               // default 'guarded'
   consent?: (req: ConsentRequest) => Promise<boolean>
   indicator?: boolean                // default true
@@ -132,7 +134,7 @@ interface AgentCredential { kid: string; key: string; name?: string; scopes?: Sc
 interface BrokerConfig {
   name?: string
   agents: AgentCredential[]
-  surfaces: { origins: string[]; requireKey?: boolean; keys?: Record<string, string>; pins?: Record<string, string> }
+  surfaces: { origins: string[]; requireKey?: boolean; keys?: Record<string, string>; pins?: Record<string, string>; carriers?: string[] }   // carriers: browser extensions that may carry a tab here (section 3)
   policy?: PolicyInput
   limits?: Partial<Limits>
   audit?: AuditSink
@@ -157,7 +159,9 @@ memoryAudit(): AuditSink & { records: AuditRecord[] }
 verifyAuditChain(records: AuditRecord[], opts?: { key?: string; head?: { seq: number; hash: string } }): Promise<{ ok: boolean; badSeq?: number }>
 
 // @reins/hub: Node only
-interface HubOptions extends BrokerConfig { host?: string; port?: number; auditFile?: string; surfaceSockets?: boolean }   // surfaceSockets false: agents only on the socket
+interface HubOptions extends BrokerConfig { host?: string; port?: number; auditFile?: string; surfaceSockets?: boolean; pasteKey?: string }   // surfaceSockets false: agents only on the socket; pasteKey: take pages with a pass (section 3)
+mintPass(key: string, options?: { now?: number; ttlMs?: number }): string   // a pass under that key, good for a first use within ten minutes
+class PassBook { constructor(key: string, now?: () => number); take(pass: string, origin: string): { ok: true; first: boolean } | { ok: false; why: 'forged' | 'expired' | 'elsewhere' | 'full' } }
 startHub(opts: HubOptions): Promise<{ broker: Broker; port: number; url: string; close(): Promise<void> }>
 fileAudit(path: string, opts?: { key?: string; head?: { seq: number; hash: string } }): AuditSink   // one JSON record per line; verifies an existing log first, throws if it is broken
 

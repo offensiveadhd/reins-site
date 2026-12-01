@@ -28,13 +28,15 @@ For a static page with no build step, copy one file out of the package and impor
 
 | File in `dist/bundle/` | What it is | Size in this build |
 |---|---|---|
-| `reins.js` | The kit: driver, agent SDK, in-tab broker | 518 KiB |
+| `reins.js` | The kit: driver, agent SDK, in-tab broker | 520 KiB |
 | `reins-driver.js` | The driver only (ES module) | 396 KiB |
 | `reins-driver.iife.js` | The driver as a global, `Reins.createDriver(...)` | 416 KiB |
 | `reins-agent.js` | The agent SDK only | 80 KiB |
-| `reins-broker.js` | The in-tab broker only | 137 KiB |
+| `reins-broker.js` | The in-tab broker only | 138 KiB |
 | `reins-electron.js` | `electronLink()`, for a page in an Electron window | 12 KiB |
-| `reins-adopt.iife.js` | The driver for an app adopted by `reins-electron` | 427 KiB |
+| `reins-adopt.iife.js` | The driver for an app adopted by `reins-electron` | 428 KiB |
+| `reins-tab.iife.js` | The driver for any tab, as a global: `ReinsTab.start()` | 422 KiB |
+| `reins-tab.min.js` | The same, minified: the file to paste, or to serve to a loader | 221 KiB |
 
 Sizes are unminified and uncompressed, measured when this site was built. The bundles have no dependencies and no `node:` imports, and they run under a strict Content Security Policy (`script-src 'self'`, no inline script, no `eval`). See [Running under a strict CSP](../guides/strict-csp.md).
 

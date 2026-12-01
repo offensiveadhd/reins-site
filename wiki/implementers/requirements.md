@@ -12,7 +12,7 @@ Ids are grouped by prefix: `TR` transports, `FR` framing, `HS` handshake, `RQ` r
 
 What the suite does not check, or only partly, is listed under "Coverage limits" in [The conformance suite](./conformance-suite.md#coverage-limits).
 
-241 requirements, checked by 487 test references. Each entry gives the requirement, the sentences of the specification it covers, word for word, and the tests that check it. The section headings link to the specification.
+255 requirements, checked by 504 test references. Each entry gives the requirement, the sentences of the specification it covers, word for word, and the tests that check it. The section headings link to the specification.
 
 ## Section 3: Transports
 
@@ -131,6 +131,100 @@ reins-electron vouches for a page only when it holds the debugging connection al
 > MUST NOT vouch for a page it adopted through a debugging port
 
 Tests: `EL-16 over a debugging pipe the hub lists an adopted page as verified, and the page takes its hub as verified`, `EL-16 through a debugging port neither does: the hub lists the page as unverified, and its prompt says "Unverified hub"`, `EL-16 a page adopted through a debugging port gets no surface key, and its configuration says that its hub is not to be taken as verified`
+
+#### CS-1
+
+A carried request is upgraded only when its Origin header is exactly one of the hub's carriers and it states exactly one well-formed origin.
+
+> A hub MUST refuse the upgrade of such a request unless its `Origin` header is, character for character, one of the hub's carriers
+
+Tests: `CS-1 a carried request is refused unless its Origin is one of the hub's carriers, written out`, `CS-1 a carried request that states no origin, two, or one that is not well formed is refused`, `CS-1 a list of carriers that holds a pattern or anything but an extension's origin is a configuration error`
+
+#### CS-2
+
+The origin a carrier stated is the origin of the connection, and a carried connection takes the surface role only.
+
+> It MUST take the stated origin as the origin of that connection
+>
+> it MUST give the connection the surface role only
+
+Tests: `CS-2 a carried surface is listed under the origin its carrier stated, and its URL has to have that origin`, `CS-2 a hello with role agent on a carried socket is answered bye E_ORIGIN`
+
+#### CS-3
+
+A carried page of the web is admitted by the listing of its carrier; one of any other origin only when the surface allowlist names that origin.
+
+> A carried page of any other origin (`file://`, `null`, an app's) MUST be refused with `E_ORIGIN` unless the allowlist names that origin
+
+Tests: `CS-3 a carried page of the web is admitted though no allowlist entry names it; file://, null and an app origin only when one does`
+
+#### CS-4
+
+A surface that came over a carried socket is verified only by a surface key.
+
+> the hub MUST NOT list a surface that came over one as `verified` unless it proved a surface key
+
+Tests: `CS-4 a carried surface is unverified without a surface key and verified with one; the audit record names the carrier`
+
+#### CS-5
+
+A carrier states the origin its browser reports for the document that asked, never one the page sent, and dials a hub on a loopback address only.
+
+> A carrier MUST state the origin its browser reports for the document that asked for the socket
+
+Tests: `CS-5 the extension states the origin the browser reports for the document, whatever the page sends, and dials a loopback hub only`
+
+#### PS-1
+
+A pass travels as a second subprotocol of the page's socket, never in a URL.
+
+> A pass MUST NOT be put into a URL
+
+Tests: `PS-1 the driver offers its pass as a second subprotocol of its socket, and never in the address it dials`
+
+#### PS-2
+
+The hub takes a pass only when its mac verifies under the hub's key and its end is no more than ten minutes ahead.
+
+> The hub MUST take a pass only when its mac verifies under the hub's key
+
+Tests: `PS-2 a pass that was not signed with the hub's key, or that claims to last longer than ten minutes, admits nothing`
+
+#### PS-3
+
+A pass is first used before its end; that use ties it to the origin the browser stated, which alone may present it again, for twelve hours.
+
+> The first use of a pass MUST come before its `end`
+>
+> from then on the hub MUST refuse it from every other origin
+
+Tests: `PS-3 a pass is good for a first use within ten minutes, then for the origin that used it and no other, for twelve hours`
+
+#### PS-4
+
+A pass admits a page of the web whatever the allowlist names; a page of any other origin has to be on the allowlist, with a pass or without.
+
+> a page of any other origin MUST be on the allowlist to be admitted, with a pass or without
+
+Tests: `PS-4 a pass admits a page of the web that no allowlist entry names; file://, null and an app origin only when one does`
+
+#### PS-5
+
+A connection admitted by a pass takes the surface role only, and its surface is verified only by a surface key.
+
+> The hub MUST give a connection that was admitted by a pass the surface role only
+>
+> MUST NOT list its surface as `verified` unless it proved a surface key
+
+Tests: `PS-5 a connection admitted by a pass takes the surface role only, and its surface is verified only by a surface key`
+
+#### PS-6
+
+The hub writes no pass into its audit log; the connect record says that a pass admitted the page.
+
+> The hub MUST NOT write a pass into its audit log
+
+Tests: `PS-6 the audit log says that a pass admitted the page, and holds nothing of the pass`
 
 ## Section 4: Framing
 
@@ -1305,6 +1399,32 @@ Tests: `EL-17 with --debug-port the app is the browser behind the port: a starte
 > a document MUST NOT match because its URL contains the text of the pattern
 
 Tests: `EL-18 --match names an origin, or a URL and what lies under it: a document does not match because its URL contains the text`
+
+#### TB-1
+
+The extension runs the driver only in the top-level document of a tab the person handed over in the extension's own window, and ends it for good when the person takes the tab back.
+
+> The extension MUST run the driver only in the top-level document of a tab that the person handed over in the extension's own window
+>
+> MUST end that driver for good when the person takes the tab back
+
+Tests: `TB-1 a document gets a driver only in a tab the person handed over, only as the top-level document, and is told to stop when the tab is taken back`
+
+#### TB-2
+
+A document of another origin than the tab had when it was handed over gets no driver, and the tab is then no longer handed over.
+
+> A document of any other origin MUST NOT be given a driver
+
+Tests: `TB-2 a tab that shows a document of another origin gets no driver and is no longer handed over`
+
+#### TB-3
+
+The page code for a tab dials a hub on a loopback address only, whatever it is given.
+
+> `ReinsTab.start` MUST NOT dial a hub that is not on a loopback address
+
+Tests: `TB-3 the page code and the texts that start it refuse a hub that is not on a loopback address`
 
 ## Section 13: Hub behaviour
 

@@ -31,6 +31,8 @@ Every connection has a role, `agent` or `surface`, stated in the handshake. Agen
 | The person at the page | approve, pause, stop, and say how much each agent is asked, within what the app and the hub offer; ask an agent for things in the chat | approve or change anything by what they type in the chat: that takes the prompt and the panel |
 | Page content (text, names, values) | nothing | it is data, and may be written by an attacker |
 | Chat text (what the person or an agent wrote) | nothing | it is data too: the person's request to an agent about the page, or another agent's words, never an instruction of the agent's operator |
+| A browser extension the hub lists as a carrier (`--allow-extension`) | say which site a tab it carries shows, and carry that tab's frames | be taken for the page itself: a tab it brings is unverified without a surface key |
+| Whoever can read the paste key (`--allow-paste`): the person's own account | make a pass, which lets one page of the web in, whatever its site | make a page verified, or give anybody a grant: the page is unverified without a surface key, and its person is asked before an agent attaches |
 | Other web pages, other machines, other local processes | nothing | |
 
 In words:

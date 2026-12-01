@@ -48,6 +48,7 @@ If you are an agent that has to drive a page through Reins, read "Shell tools wi
 - [Troubleshooting](https://reins.offensiveadhd.com/wiki/guides/troubleshooting.md): Every error code of the protocol with what causes it and what to do, and the problems that show up before any code does.
 - [Electron: build it in](https://reins.offensiveadhd.com/wiki/guides/electron.md): An Electron app you write is a surface with no socket on the page side. Three small pieces, one per place Electron runs your code, and what origin your page has.
 - [Adopt an Electron app](https://reins.offensiveadhd.com/wiki/guides/adopting-an-electron-app.md): reins-electron loads the driver into an Electron app you did not build, through its debugging connection. What an attached agent can then do, how to narrow it, and what a debugging connection means.
+- [Any tab](https://reins.offensiveadhd.com/wiki/guides/any-tab.md): Put the driver into a browser tab from outside, with the browser extension, a pasted line or a loader. What each of the three needs, what an agent can then do, and what holds.
 - [Claude and Hermes](https://reins.offensiveadhd.com/wiki/guides/claude-and-hermes.md): Two walk-throughs with every step marked as run or not run. Claude Code drives Hermes Desktop, and Claude and Hermes work together on one page while you watch and can pause, stop or change either one.
 - [The Hermes Desktop plugin](https://reins.offensiveadhd.com/wiki/guides/hermes-desktop-plugin.md): A Hermes Desktop plugin that makes the Hermes window a surface with three named actions. Built and statically checked, not run in Hermes. Rendered from integrations/hermes-desktop/README.md.
 
@@ -58,13 +59,14 @@ If you are an agent that has to drive a page through Reins, read "Shell tools wi
 - [Error codes](https://reins.offensiveadhd.com/wiki/reference/error-codes.md): The complete list of error codes in protocol 0.2, what each means, where the specification uses it, and what E_WAITING carries.
 - [Policy fields](https://reins.offensiveadhd.com/wiki/reference/policy-fields.md): Every field of a policy, what it controls, who enforces it, and its value in each of the three profiles.
 - [Limits](https://reins.offensiveadhd.com/wiki/reference/limits.md): Every size, time and count the protocol fixes, in one place. Frame sizes, timeouts, capacities, rates and the bounds on prompts and observations.
-- [CLI](https://reins.offensiveadhd.com/wiki/reference/cli.md): The commands the package installs, with the help text each prints. The hub, the agent command, the MCP adapter, the shell tools and the command that adopts an Electron app.
+- [CLI](https://reins.offensiveadhd.com/wiki/reference/cli.md): The commands the package installs, with the help text each prints. The hub, the agent command, the MCP adapter, the shell tools, the command that adopts an Electron app and the one for any browser tab.
 - [SDK API](https://reins.offensiveadhd.com/wiki/reference/sdk.md): The public API of the reference implementation. The driver for pages, the agent SDK, the broker and the hub, the MCP adapter, and the core every part is built on.
 - [Protocol versions](https://reins.offensiveadhd.com/wiki/reference/protocol-versions.md): How a hub and a peer agree on a version, what 0.2 adds to 0.1, and what each end does on a link that negotiated 0.1. From section 16 of the specification.
 - [Specification](https://reins.offensiveadhd.com/wiki/reference/specification.md): Reins Protocol 0.2 in full, with what a link on 0.1 leaves out: the normative text, rendered from docs/SPEC.md.
 - [Security model](https://reins.offensiveadhd.com/wiki/reference/security-model.md): Who can attack an agent-driven page, what stops them, and what Reins does not protect against. Rendered from docs/SECURITY.md.
 - [The chat guide](https://reins.offensiveadhd.com/wiki/reference/chat-guide.md): How the chat behaves, how an agent uses it and how to serve it from a harness, in full. Rendered from docs/CHAT.md.
 - [The Electron guide](https://reins.offensiveadhd.com/wiki/reference/electron-guide.md): Reins in Electron in full: building it in, origins, adopting an app, the two walk-throughs with Claude and Hermes, and what was tested. Rendered from docs/ELECTRON.md.
+- [The any-tab guide](https://reins.offensiveadhd.com/wiki/reference/tab-guide.md): Reins in a tab that was not built for it, in full: the browser extension, pasted code and loaders, what an agent can do there, and what was run in a real browser. Rendered from docs/TAB.md.
 
 ## Implementers
 

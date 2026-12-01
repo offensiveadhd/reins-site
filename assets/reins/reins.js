@@ -9,13 +9,15 @@ var __export = (target, all) => {
 };
 
 // packages/core/src/protocol.ts
-var PROTOCOL_VERSION, SUPPORTED_VERSIONS, WS_SUBPROTOCOL, DEFAULT_PORT, SCOPES, LEVELS, DEFAULT_LEVEL, ERROR_CODES, ReinsError, DEFAULT_LIMITS, MAX_MANIFEST_BYTES, MAX_ACTIONS, MAX_VIEWS, MAX_RESULT_BYTES, MAX_NAME_CHARS, MAX_VALUE_CHARS, MAX_SURFACE_SESSIONS, NAME_PATTERN, COLOR_PATTERN, MAX_OFFERS, HOUR, MIN, POLICY_PRESETS, CHAT_RELAY, CHAT_TO_PERSON, CHAT_STATES, CHAT_MAX_TEXT, CHAT_MAX_NOTE, CHAT_TRANSCRIPT_MAX, CHAT_READ_DEFAULT, CHAT_READ_MAX, CHAT_READ_BYTES, CHAT_STATUS_TTL_MS, UI_KEYS, METHOD_SCOPE, READ_ONLY_METHODS, CHAT_SPEAK_METHODS, TOPICS, SUBSCRIBABLE_TOPICS, AUTH_CONTEXT, SEAL_CONTEXT, SEAL_CONFIRM_MS, SEAL_KIND, SEAL_MAC_BYTES, SEAL_MAC_TEXT_LENGTH, SEAL_SEPARATOR, BIN_POINTER, PTR_FLAG_DROPPABLE, PTR_FLAG_END, PTR_HEADER_BYTES, PTR_POINT_BYTES, PTR_MAX_POINTS, PTR_INITIAL_CREDIT;
+var PROTOCOL_VERSION, SUPPORTED_VERSIONS, WS_SUBPROTOCOL, PASS_SUBPROTOCOL_PREFIX, PASS_PATTERN, DEFAULT_PORT, SCOPES, LEVELS, DEFAULT_LEVEL, ERROR_CODES, ReinsError, DEFAULT_LIMITS, MAX_MANIFEST_BYTES, MAX_ACTIONS, MAX_VIEWS, MAX_RESULT_BYTES, MAX_NAME_CHARS, MAX_VALUE_CHARS, MAX_SURFACE_SESSIONS, NAME_PATTERN, COLOR_PATTERN, MAX_OFFERS, HOUR, MIN, POLICY_PRESETS, CHAT_RELAY, CHAT_TO_PERSON, CHAT_STATES, CHAT_MAX_TEXT, CHAT_MAX_NOTE, CHAT_TRANSCRIPT_MAX, CHAT_READ_DEFAULT, CHAT_READ_MAX, CHAT_READ_BYTES, CHAT_STATUS_TTL_MS, UI_KEYS, METHOD_SCOPE, READ_ONLY_METHODS, CHAT_SPEAK_METHODS, TOPICS, SUBSCRIBABLE_TOPICS, AUTH_CONTEXT, SEAL_CONTEXT, SEAL_CONFIRM_MS, SEAL_KIND, SEAL_MAC_BYTES, SEAL_MAC_TEXT_LENGTH, SEAL_SEPARATOR, BIN_POINTER, PTR_FLAG_DROPPABLE, PTR_FLAG_END, PTR_HEADER_BYTES, PTR_POINT_BYTES, PTR_MAX_POINTS, PTR_INITIAL_CREDIT;
 var init_protocol = __esm({
   "packages/core/src/protocol.ts"() {
     "use strict";
     PROTOCOL_VERSION = "0.2";
     SUPPORTED_VERSIONS = ["0.2", "0.1"];
     WS_SUBPROTOCOL = "reins.v1";
+    PASS_SUBPROTOCOL_PREFIX = "reins.pass.";
+    PASS_PATTERN = /^[A-Za-z0-9._-]{16,128}$/;
     DEFAULT_PORT = 7346;
     SCOPES = ["observe", "act", "ui", "cursor", "show", "nav", "chat"];
     LEVELS = ["strict", "ask", "auto", "bypass"];
@@ -1089,7 +1091,15 @@ function originAllowed(origin, patterns) {
   }
   return false;
 }
-var DECISIONS, PROFILES, EXPOSURES, RISKS, PREFIX_PATTERN, TOP_KEYS, WEB_SCHEMES, FILE_ORIGIN, APP_ORIGIN, PORT_WILDCARD;
+function isCarrierOrigin(s) {
+  return typeof s === "string" && CARRIER_ORIGIN.test(s);
+}
+function carriedAdmitted(origin, allowlist) {
+  if (typeof origin !== "string") return false;
+  if (/^https?:\/\//.test(origin) && originAllowed(origin, ["*"])) return true;
+  return originAllowed(origin, allowlist);
+}
+var DECISIONS, PROFILES, EXPOSURES, RISKS, PREFIX_PATTERN, TOP_KEYS, WEB_SCHEMES, FILE_ORIGIN, APP_ORIGIN, PORT_WILDCARD, CARRIER_ORIGIN;
 var init_policy = __esm({
   "packages/core/src/policy.ts"() {
     "use strict";
@@ -1105,6 +1115,7 @@ var init_policy = __esm({
     FILE_ORIGIN = "file://";
     APP_ORIGIN = /^([a-z][a-z0-9+.-]*):\/\/([a-z0-9._-]+)(?::([1-9][0-9]{0,4}))?$/;
     PORT_WILDCARD = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/(\[[0-9a-fA-F:.]+\]|[^/:@\[\]]+):\*$/;
+    CARRIER_ORIGIN = /^(?:chrome-extension|moz-extension|safari-web-extension):\/\/[a-z0-9-]{1,64}$/;
   }
 });
 
@@ -2957,7 +2968,7 @@ function visible(s) {
 function visibleLines(s) {
   return s.split("\n").map(visible).join("\n");
 }
-var QUOTES = /[“”]/g;
+var QUOTES = /[\u201C\u201D]/g;
 function agentLabel(name2, id, o = {}) {
   const shown = visible(truncate(typeof name2 === "string" ? name2 : "", o.max ?? 60)).replace(QUOTES, escape);
   const sid = visible(truncate(typeof id === "string" ? id : "", 12)).replace(/[()]/g, escape);
@@ -4168,7 +4179,7 @@ function escapeMark(c) {
   return `\\u{${c.codePointAt(0).toString(16).toUpperCase()}}`;
 }
 function quoted(kit, s, max) {
-  return `\u201C${kit.show(s, max).replace(/[“”]/g, escapeMark)}\u201D`;
+  return `\u201C${kit.show(s, max).replace(/[\u201C\u201D]/g, escapeMark)}\u201D`;
 }
 function heldKey(box) {
   const root = box.getRootNode();
@@ -8638,6 +8649,9 @@ var ReinsDriver = class {
     if (this.#policy.profile === "kiosk" && options.link === void 0 && !this.#hasKey) {
       throw new ReinsError("E_BAD_ARGS", "createDriver: the kiosk profile needs options.key (the surface key) to verify the hub, or an app-built options.link");
     }
+    if (options.pass !== void 0 && (typeof options.pass !== "string" || !PASS_PATTERN.test(options.pass))) {
+      throw new ReinsError("E_BAD_ARGS", "createDriver: options.pass is not a pass");
+    }
     const doc = options.root?.ownerDocument ?? globalThis.document;
     if (!doc || !doc.defaultView) throw new Error("@offensiveadhd/reins/driver needs a browser document");
     this.#doc = doc;
@@ -8832,7 +8846,8 @@ var ReinsDriver = class {
     } else {
       const WS = this.#win.WebSocket ?? globalThis.WebSocket;
       if (typeof WS !== "function") throw new ReinsError("E_GONE", "WebSocket unavailable");
-      link = await wsLink(new WS(this.#o.hub ?? DEFAULT_HUB, WS_SUBPROTOCOL));
+      const pass = this.#o.pass;
+      link = await wsLink(new WS(this.#o.hub ?? DEFAULT_HUB, pass !== void 0 ? [WS_SUBPROTOCOL, `${PASS_SUBPROTOCOL_PREFIX}${pass}`] : WS_SUBPROTOCOL));
     }
     if (epoch !== this.#epoch || !this.#want) {
       link.close();
@@ -11550,7 +11565,7 @@ var MAX_REASON_CHARS = 500;
 var MAX_AGENT_NAME = 64;
 var MAX_TITLE_CHARS = 200;
 var MAX_URL_CHARS = 4096;
-var NAME_STRIP = /[\p{Cc}‎‏‪-‮⁦-⁩]/gu;
+var NAME_STRIP = /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 function unref2(t) {
   t.unref?.();
   return t;
@@ -11714,12 +11729,16 @@ var Broker = class {
     if (sc.pins !== void 0 && !(isObject(sc.pins) && Object.values(sc.pins).every((x) => typeof x === "string"))) {
       throw new TypeError("surfaces.pins must be an object of app id to manifest digest");
     }
+    if (sc.carriers !== void 0 && !(Array.isArray(sc.carriers) && sc.carriers.every(isCarrierOrigin))) {
+      throw new TypeError("surfaces.carriers must be a list of browser extension origins, each written out as in chrome-extension://<id>");
+    }
     const keys = { ...sc.keys ?? {} };
     for (const [id, k] of Object.entries(keys)) {
       if (typeof k !== "string" || k.length < MIN_KEY_CHARS) throw new TypeError(`surface key for ${id.slice(0, 64)} must be a string of at least ${MIN_KEY_CHARS} characters`);
     }
     this.#surfaceCfg = {
       origins: [...sc.origins],
+      carriers: [...sc.carriers ?? []],
       requireKey: sc.requireKey === true,
       keys,
       pins: { ...sc.pins ?? {} }
@@ -11822,15 +11841,17 @@ var Broker = class {
   // ───────────────────────────── handshake ─────────────────────────────
   accept(link, meta = {}) {
     const origin = typeof meta.origin === "string" ? meta.origin : void 0;
-    const only = meta.role === "agent" || meta.role === "surface" ? meta.role : void 0;
-    const vouched = meta.vouched === true;
+    const carrier = typeof meta.carrier === "string" && meta.carrier !== "" ? meta.carrier.slice(0, 128) : void 0;
+    const via = carrier ?? (meta.pass === true ? "pass" : void 0);
+    const only = via !== void 0 ? "surface" : meta.role === "agent" || meta.role === "surface" ? meta.role : void 0;
+    const vouched = meta.vouched === true && via === void 0;
     if (this.#closed) {
       this.#refuse(link, "E_BUSY", "hub is shutting down");
       return;
     }
     if (this.#handshakes.size >= MAX_HANDSHAKES) {
       this.#refuse(link, "E_BUSY", "too many pending handshakes");
-      this.#auditConnFailure({ kind: "connect", outcome: "E_BUSY", origin });
+      this.#auditConnFailure({ kind: "connect", outcome: "E_BUSY", origin, ...via !== void 0 && { via } });
       return;
     }
     link.limitInbound?.(PREAUTH_MESSAGES, PREAUTH_BYTES);
@@ -11857,7 +11878,7 @@ var Broker = class {
       if (done) return;
       entry.finish();
       this.#refuse(link, code, msg);
-      this.#auditConnFailure({ kind: "connect", outcome: code, role: role2, origin, kid });
+      this.#auditConnFailure({ kind: "connect", outcome: code, role: role2, origin, kid, ...via !== void 0 && { via } });
     };
     entry.timer = unref2(setTimeout(() => refuse("E_TIMEOUT", "handshake timed out"), HANDSHAKE_MS));
     this.#handshakes.add(entry);
@@ -11881,7 +11902,7 @@ var Broker = class {
       if (!this.#versions.includes(hello.v)) return refuse("E_VERSION", "no common protocol version", hello.role, kid);
       clearTimeout(entry.timer);
       entry.timer = unref2(setTimeout(() => refuse("E_TIMEOUT", "handshake timed out"), HANDSHAKE_MS + FAIL_DELAY_MAX_MS));
-      this.#admit(hello, nonce, origin).then(
+      this.#admit(hello, nonce, origin, via !== void 0).then(
         (r) => {
           if (done) return;
           if (this.#closed) return refuse("E_BUSY", "hub is shutting down", hello.role, kid);
@@ -11900,7 +11921,7 @@ var Broker = class {
             link.limitInbound?.();
             const id2 = `s${++this.#surfaceSeq}`;
             this.#welcome(link, hello.v, id2, "surface", void 0);
-            this.#addSurface(link, r, id2, hello.v, vouched);
+            this.#addSurface(link, r, id2, hello.v, vouched, via);
             return;
           }
           if (!link.open) return entry.finish();
@@ -11922,16 +11943,16 @@ var Broker = class {
               const late = this.#capacityRefusal(r);
               if (late) {
                 this.#refuse(sealed2, "E_BUSY", late);
-                this.#auditConnFailure({ kind: "connect", outcome: "E_BUSY", role: r.role, origin, kid });
+                this.#auditConnFailure({ kind: "connect", outcome: "E_BUSY", role: r.role, origin, kid, ...via !== void 0 && { via } });
                 return;
               }
               if (r.role === "agent") this.#addAgent(sealed2, hello, r.cred, id, origin);
-              else this.#addSurface(sealed2, r, id, hello.v, vouched);
+              else this.#addSurface(sealed2, r, id, hello.v, vouched, via);
             },
             () => {
               if (done) return;
               release();
-              this.#auditConnFailure({ kind: "connect", outcome: "E_AUTH", role: r.role, origin, kid });
+              this.#auditConnFailure({ kind: "connect", outcome: "E_AUTH", role: r.role, origin, kid, ...via !== void 0 && { via } });
             }
           );
         },
@@ -11999,7 +12020,7 @@ var Broker = class {
       return null;
     }
   }
-  async #admit(f, nonce, origin) {
+  async #admit(f, nonce, origin, carried = false) {
     if (f.role === "agent") {
       if (!f.auth) return { ok: false, code: "E_AUTH", msg: "authentication required", badProof: true };
       const cred = this.#creds.get(f.auth.kid);
@@ -12014,7 +12035,8 @@ ${cred.kid}`)) return { ok: false, code: "E_RATE", msg: "too many connections fo
       const proof2 = await hubProof(cred.key, { role: "agent", kid: f.auth.kid, nonce, cnonce: f.cnonce });
       return { ok: true, role: "agent", cred, proof: proof2 };
     }
-    if (origin === void 0 || !originAllowed(origin, this.#surfaceCfg.origins)) return { ok: false, code: "E_ORIGIN", msg: "origin not allowed" };
+    const admitted = origin !== void 0 && (carried ? carriedAdmitted(origin, this.#surfaceCfg.origins) : originAllowed(origin, this.#surfaceCfg.origins));
+    if (origin === void 0 || !admitted) return { ok: false, code: "E_ORIGIN", msg: "origin not allowed" };
     if (this.#surfaces.size >= this.#maxSurfaces) return { ok: false, code: "E_BUSY", msg: "too many surfaces" };
     if (!this.#admitAllowed(`o
 ${origin}`) || !this.#surfaceAdmits.take()) return { ok: false, code: "E_RATE", msg: "too many surface connections" };
@@ -12105,7 +12127,7 @@ ${origin}`) || !this.#surfaceAdmits.take()) return { ok: false, code: "E_RATE", 
     this.#audit({ kind: "connect", outcome: "ok", role: "agent", agent: id, origin, kid: cred.kid.slice(0, 64), v: hello.v });
   }
   /** Register a surface session (confirmed when keyed); `welcome` (with session `id`) has been sent. */
-  #addSurface(link, r, id, v, vouched = false) {
+  #addSurface(link, r, id, v, vouched = false, via) {
     const s = {
       id,
       v,
@@ -12136,7 +12158,7 @@ ${origin}`) || !this.#surfaceAdmits.take()) return { ok: false, code: "E_RATE", 
       },
       this.#peerOpts
     );
-    this.#audit({ kind: "connect", outcome: "ok", role: "surface", surface: id, origin: r.origin, v });
+    this.#audit({ kind: "connect", outcome: "ok", role: "surface", surface: id, origin: r.origin, v, ...via !== void 0 && { via } });
     this.#broadcastSurface("added", s);
   }
   // ───────────────────────────── disconnects ─────────────────────────────

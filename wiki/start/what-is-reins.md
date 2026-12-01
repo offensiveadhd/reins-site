@@ -75,8 +75,9 @@ Nothing in the protocol evaluates agent-supplied code, HTML or CSS. Text an agen
 | `@offensiveadhd/reins/electron` | An Electron window as a surface: `reinsMain`, `preloadPath` | Electron main process |
 | `@offensiveadhd/reins/electron/renderer` | The page half, `electronLink` | Electron page |
 | `@offensiveadhd/reins/electron/adopt` | Adopting an app through its debugging connection | Node |
+| `@offensiveadhd/reins/tab` | Any tab: the texts to paste, the loader, where the extension is | Node |
 
-The package also installs 5 commands: `reins-hub`, `reins`, `reins-mcp`, `reins-tools` and `reins-electron`. See the [CLI reference](../reference/cli.md).
+The package also installs 6 commands: `reins-hub`, `reins`, `reins-mcp`, `reins-tools` and `reins-electron`. See the [CLI reference](../reference/cli.md).
 
 ## Where it stands
 

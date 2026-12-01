@@ -1,10 +1,10 @@
-# CLI: reins-hub, reins, reins-mcp, reins-tools, reins-electron
+# CLI: reins-hub, reins, reins-mcp, reins-tools, reins-electron, reins-tab
 
-> The commands the package installs, with the help text each prints. The hub, the agent command, the MCP adapter, the shell tools and the command that adopts an Electron app.
+> The commands the package installs, with the help text each prints. The hub, the agent command, the MCP adapter, the shell tools, the command that adopts an Electron app and the one for any browser tab.
 
 ## Running them
 
-The package installs 5 commands. Run them as `npx --no -- <command>` in the project that installed the package:
+The package installs 6 commands. Run them as `npx --no -- <command>` in the project that installed the package:
 
 ```bash
 npx --no -- reins-hub --profile guarded --allow-origin http://localhost:5173
@@ -22,8 +22,18 @@ The loopback WebSocket hub.
 usage: reins-hub [--port 7346] [--profile open|guarded|kiosk] [--allow-origin <origin>]...
                  [--config hub.json] [--token-file <path>] [--audit <path>] [--audit-key-file <path>]
                  [--surface-key <appId>=<path>]... [--require-key] [--no-announce]
-                 [--agent <kid>=<path>]... [--no-surface-sockets]
+                 [--agent <kid>=<path>]... [--no-surface-sockets] [--allow-extension <id>]...
+                 [--allow-paste] [--paste-key-file <path>]
 
+--allow-paste lets a page in that carries a pass: the code that "reins-tab paste" prints
+for a tab's console holds one, made on this machine and good for ten minutes and one
+site. Such a page is admitted when it is a page of the web, also one that no
+--allow-origin names. The key that signs passes is kept in a file next to the token
+file, or in the one --paste-key-file names.
+--allow-extension lets the Reins browser extension with that id bring in tabs: the
+person hands a tab over in the browser, and the extension carries it to this hub. Such
+a tab is admitted when it shows a page of the web, also one that no --allow-origin
+names. The extension's window shows its id.
 --agent adds a credential of its own for one agent, with its key in that file (created
 when missing): the agent then starts with --kid <kid> --token-file <path>. The first
 --agent replaces the default token file; --token-file, when given too, stays the
@@ -111,7 +121,7 @@ The same 10 tools as commands, for an agent that has a shell and no MCP registra
 
 ```text
 usage: reins-tools <tool> [arguments] [options]
-       reins-tools up --allow-origin <origin>... | status | stop | down | setup
+       reins-tools up [--allow-origin <origin>]... [--allow-extension <id>]... [--allow-paste] | status | stop | down | setup
        reins-tools chat-serve [options] --exec <command> [args...]
 
 tools, the same ten the MCP adapter has (the reins_ prefix may be left out):
@@ -134,7 +144,9 @@ arguments: the tool's arguments as one JSON object, given as
 
 commands:
   up       start a hub in the background unless one is running; --allow-origin names the
-           page's origin, --profile open|guarded|kiosk (default guarded), --port
+           page's origin, --allow-extension the id of the Reins browser extension that
+           may bring in tabs, --allow-paste takes pages that carry a pass (the code
+           reins-tab paste prints), --profile open|guarded|kiosk (default guarded), --port
   status   what is running: the hub, this session, the launcher
   stop     end this session; the page shows the agent has left
   down     stop a hub that `up` started
@@ -249,6 +261,59 @@ the app
 ```
 
 Whoever holds a debugging connection controls the app completely, and an agent that is allowed to attach to an adopted app can press anything in its window. See [Adopt an Electron app](../guides/adopting-an-electron-app.md).
+
+## reins-tab
+
+Prints what puts the driver into a browser tab that was not built for Reins: where the browser extension is, the code to paste into a tab's console, and a short loader that fetches that code from a URL.
+
+```text
+usage: reins-tab extension [--copy-to <folder>]
+       reins-tab paste [--hub <ws url>] [--full] [--no-pass] [--paste-key-file <path>]
+       reins-tab loader [--src <url>] [--hub <ws url>] [--tag | --bookmarklet] [--no-integrity] [--no-pass]
+       reins-tab serve [--port 7347] [--hub <ws url>] [--no-pass]
+
+Makes a browser tab that was not built for Reins a surface an agent can ask to attach
+to. The person at the tab is asked there first, and sees and can stop the agent. Three
+ways in:
+
+extension    print the folder of the Reins browser extension, to load in Chromium
+             (chrome://extensions, Developer mode, "Load unpacked"). Its window hands
+             the tab you opened it on to a hub and takes it back. The driver runs apart
+             from the page's scripts, and the extension carries its frames, so this
+             works on any page. The hub takes tabs from it once it is started with
+             --allow-extension <the id the extension's window shows>
+  --copy-to <folder>   copy the extension there first, and print that folder
+
+paste        print the driver and the call that starts it, to paste into the console of
+             the tab (F12). Pipe it to the clipboard: reins-tab paste | clip
+  --full     the readable build instead of the minified one
+
+loader       print a few lines that fetch that code from a URL and start it, pinned to
+             the hash of this package's build: the short thing to paste, or to put in a
+             page
+  --src <url>      where the script is. Default: the address reins-tab serve gives it
+  --tag            as an HTML tag, for a page you can edit
+  --bookmarklet    as the address of a bookmark, to press on any tab
+  --no-integrity   leave the hash out: the page then runs whatever that URL serves
+
+serve        serve the script on 127.0.0.1 for a loader to fetch, and print the loader
+
+With paste, loader and serve the driver runs in the page's own world and the page opens
+the socket itself. So the page's Content Security Policy has to allow it, and the page's
+own scripts are not kept away from the driver: see docs/TAB.md.
+
+The hub admits such a page for a pass or for its origin. A pass is in the code these
+commands print when the hub was started with --allow-paste: it is made here, good for a
+first use within ten minutes, and from then on for the one site it was pasted into. A
+tag and a bookmark outlive a pass and carry none. Without a pass the hub has to name the
+page's origin (--allow-origin).
+
+  --hub <ws url>            the hub, on a loopback address (default ws://127.0.0.1:7346/)
+  --no-pass                 print the code without a pass
+  --paste-key-file <path>   the key that signs passes, when the hub did not announce it
+```
+
+What the command prints for a pipe (the code, the loader, a folder) goes to standard output alone; everything it says about it goes to standard error. An agent that is allowed to attach to such a tab can press anything in it. See [Any tab](../guides/any-tab.md).
 
 ## Environment
 

@@ -242,7 +242,7 @@
       <ol class="steps">
         <li class="step">
           <h3>Install the package</h3>
-          <p>From Git, in a project that has a bundler: the package builds itself on install. It is not on the npm registry. A static page with no build step copies one file, <code>dist/bundle/reins.js</code> (518 KiB, unminified), and imports it.</p>
+          <p>From Git, in a project that has a bundler: the package builds itself on install. It is not on the npm registry. A static page with no build step copies one file, <code>dist/bundle/reins.js</code> (520 KiB, unminified), and imports it.</p>
           <div class="code" data-lang="bash"><div class="code-bar"><span class="code-lang">Shell</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>npm i github:offensiveadhd/reins</code></pre></div>
 
           <p class="more"><a href="./wiki/start/make-an-app-drivable.html#install">Every way to install it</a></p>
@@ -416,13 +416,13 @@ console.log(<span class="t-k">await</span> kiosk.observeText()); <span class="t-
           <p class="more"><a href="./wiki/reference/specification.html">Read the specification</a></p>
         </article>
         <article>
-          <p class="big">241<small>requirements</small></p>
+          <p class="big">255<small>requirements</small></p>
           <h3>Traceable</h3>
           <p>Each conformance test names the requirement and the section it checks, and a meta-test fails when a normative sentence in the spec has no test. 16 files of language-neutral test vectors, computed independently of this implementation, are there for anyone writing another one.</p>
           <p class="more"><a href="./wiki/implementers/requirements.html">Requirements index</a> · <a href="./wiki/implementers/test-vectors.html">Test vectors</a></p>
         </article>
         <article>
-          <p class="big">87<small>threats, each with what stops it</small></p>
+          <p class="big">98<small>threats, each with what stops it</small></p>
           <h3>Attacked, and honest about it</h3>
           <p>Reviewers that did not write the code attacked it while it ran. The security model records what each review found, what was changed and what is left as a stated limit, and says that the fixes after the latest reviews have not been reviewed again. It also lists what Reins does not protect against. Read that list before deploying.</p>
           <p class="more"><a href="./wiki/reference/security-model.html#what-reins-does-not-protect-against">What Reins does not protect against</a> · <a href="./wiki/reference/security-model.html#review">Review history</a></p>

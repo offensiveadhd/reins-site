@@ -87,8 +87,9 @@ Nothing in the protocol evaluates agent-supplied code, HTML or CSS. Text an agen
 | `@offensiveadhd/reins/electron` | An Electron window as a surface: `reinsMain`, `preloadPath` | Electron main process |
 | `@offensiveadhd/reins/electron/renderer` | The page half, `electronLink` | Electron page |
 | `@offensiveadhd/reins/electron/adopt` | Adopting an app through its debugging connection | Node |
+| `@offensiveadhd/reins/tab` | Any tab: the texts to paste, the loader, where the extension is | Node |
 
-The package also installs 5 commands: `reins-hub`, `reins`, `reins-mcp`, `reins-tools` and `reins-electron`. See the [CLI reference](../reference/cli.md).
+The package also installs 6 commands: `reins-hub`, `reins`, `reins-mcp`, `reins-tools` and `reins-electron`. See the [CLI reference](../reference/cli.md).
 
 ## Where it stands
 
@@ -251,13 +252,15 @@ For a static page with no build step, copy one file out of the package and impor
 
 | File in `dist/bundle/` | What it is | Size in this build |
 |---|---|---|
-| `reins.js` | The kit: driver, agent SDK, in-tab broker | 518 KiB |
+| `reins.js` | The kit: driver, agent SDK, in-tab broker | 520 KiB |
 | `reins-driver.js` | The driver only (ES module) | 396 KiB |
 | `reins-driver.iife.js` | The driver as a global, `Reins.createDriver(...)` | 416 KiB |
 | `reins-agent.js` | The agent SDK only | 80 KiB |
-| `reins-broker.js` | The in-tab broker only | 137 KiB |
+| `reins-broker.js` | The in-tab broker only | 138 KiB |
 | `reins-electron.js` | `electronLink()`, for a page in an Electron window | 12 KiB |
-| `reins-adopt.iife.js` | The driver for an app adopted by `reins-electron` | 427 KiB |
+| `reins-adopt.iife.js` | The driver for an app adopted by `reins-electron` | 428 KiB |
+| `reins-tab.iife.js` | The driver for any tab, as a global: `ReinsTab.start()` | 422 KiB |
+| `reins-tab.min.js` | The same, minified: the file to paste, or to serve to a loader | 221 KiB |
 
 Sizes are unminified and uncompressed, measured when this site was built. The bundles have no dependencies and no `node:` imports, and they run under a strict Content Security Policy (`script-src 'self'`, no inline script, no `eval`). See [Running under a strict CSP](../guides/strict-csp.md).
 
@@ -884,7 +887,7 @@ node "$HOME/.reins/reins.mjs" chat-serve --preface integrations/chat-serve/prefa
 
 ```text
 usage: reins-tools <tool> [arguments] [options]
-       reins-tools up --allow-origin <origin>... | status | stop | down | setup
+       reins-tools up [--allow-origin <origin>]... [--allow-extension <id>]... [--allow-paste] | status | stop | down | setup
        reins-tools chat-serve [options] --exec <command> [args...]
 
 tools, the same ten the MCP adapter has (the reins_ prefix may be left out):
@@ -907,7 +910,9 @@ arguments: the tool's arguments as one JSON object, given as
 
 commands:
   up       start a hub in the background unless one is running; --allow-origin names the
-           page's origin, --profile open|guarded|kiosk (default guarded), --port
+           page's origin, --allow-extension the id of the Reins browser extension that
+           may bring in tabs, --allow-paste takes pages that carry a pass (the code
+           reins-tab paste prints), --profile open|guarded|kiosk (default guarded), --port
   status   what is running: the hub, this session, the launcher
   stop     end this session; the page shows the agent has left
   down     stop a hub that `up` started
@@ -1078,6 +1083,8 @@ Every connection has a role, `agent` or `surface`, stated in the handshake. Agen
 | The person at the page | approve, pause, stop, and say how much each agent is asked, within what the app and the hub offer; ask an agent for things in the chat | approve or change anything by what they type in the chat: that takes the prompt and the panel |
 | Page content (text, names, values) | nothing | it is data, and may be written by an attacker |
 | Chat text (what the person or an agent wrote) | nothing | it is data too: the person's request to an agent about the page, or another agent's words, never an instruction of the agent's operator |
+| A browser extension the hub lists as a carrier (`--allow-extension`) | say which site a tab it carries shows, and carry that tab's frames | be taken for the page itself: a tab it brings is unverified without a surface key |
+| Whoever can read the paste key (`--allow-paste`): the person's own account | make a pass, which lets one page of the web in, whatever its site | make a page verified, or give anybody a grant: the page is unverified without a surface key, and its person is asked before an agent attaches |
 | Other web pages, other machines, other local processes | nothing | |
 
 In words:
@@ -4162,6 +4169,7 @@ An Electron window is a Chromium page, so everything Reins does in a browser tab
 | An Electron app you are writing | `@offensiveadhd/reins/electron` | a `MessagePort` from the main process |
 | An Electron app somebody else wrote | `reins-electron -- <executable>` | the app's debugging connection |
 | A web app in a browser tab | the driver, as in the [README](https://github.com/offensiveadhd/reins/blob/main/README.md#make-an-app-drivable) | `ws://127.0.0.1:7346` |
+| A browser tab somebody else's site is in | the browser extension, or pasted code: [docs/TAB.md](../reference/tab-guide.md) | the extension, or the page's own socket |
 
 This page is about the first row. For the second, see [Adopt an Electron app](./adopting-an-electron-app.md).
 
@@ -4584,6 +4592,352 @@ Not tested: store builds that run in an OS sandbox, macOS, Linux.
 - [Claude and Hermes](./claude-and-hermes.md): adopting an app that is itself an agent, and the plugin that avoids it.
 - [What Reins does not protect against](../reference/security-model.md#what-reins-does-not-protect-against): "Whoever holds an app's debugging connection" and "An agent with `ui` in an adopted app".
 - [Threats and what stops them](../reference/security-model.md#threats-and-what-stops-them): T60 to T65, and T75 for the timers of an adopted page.
+
+
+---
+
+# Any tab: drive a page that was not built for Reins
+
+Page: https://reins.offensiveadhd.com/wiki/guides/any-tab.html
+Section: Guides
+
+> Put the driver into a browser tab from outside, with the browser extension, a pasted line or a loader. What each of the three needs, what an agent can then do, and what holds.
+
+## A tab becomes a surface
+
+A page that was built for Reins embeds the driver and declares its actions. Every other page can be driven too: the driver is put into the tab from outside, the tab becomes a surface at your hub, and an agent can ask to attach to it. You are asked in the page first, you see the indicator while an agent is attached, and Pause, Stop, the [panel](../concepts/permission-levels.md) and the [chat](../concepts/chat.md) are there as on any other surface.
+
+There are three ways to do it. They differ in where the driver runs and in who opens the socket to the hub:
+
+| | The extension | Pasted code | A loader |
+|---|---|---|---|
+| What you do | load the extension once; press a button on the tab | paste about 220 KiB into the tab's console | paste, or bookmark, about 500 characters that fetch the code from a URL |
+| The driver runs in | a world of its own: the page's scripts cannot reach it | the page's own world | the page's own world |
+| The socket to the hub is opened by | the extension | the page | the page |
+| A page whose Content Security Policy forbids the connection | works | does not | does not |
+| A page whose Content Security Policy forbids other scripts | works | works | does not |
+| The hub admits the tab because | you started it with `--allow-extension <id>`, once | the code carries a pass (`--allow-paste`, once), or you named the page's origin | the same; a bookmark and a tag carry no pass |
+| It ends | when you take the tab back, the tab leaves the site, or the extension goes | with the document: a reload ends it | with the document |
+
+Use the extension unless you cannot install one.
+
+> [!NOTE]
+> The [any-tab guide](../reference/tab-guide.md) marks every statement about a real browser. **Run** means `npm run test:tab` checks it in a real Chromium, with a real hub and a real agent. **Stand-ins** means the conformance suite checks it with the browser played by test doubles. **Not run** means it was written from the browser's documentation and never tried. This page keeps those marks.
+
+## Read this first
+
+> [!WARNING]
+> **What an attached agent can do in such a tab is everything you can do there with the mouse and the keyboard.** The page declared no actions, so an agent works through the UI tree: it sees every control the page exposes and can press, fill and scroll any of them. One Allow at attach covers all of it. There is no second question for "Send", "Buy" or "Delete", and no permission level changes that: a level decides declared actions, and such a page declares none.
+
+Hand a tab over for an agent only when that is what you mean. Password, card and one-time-code fields are never read and never typed into, and the panel lets you switch single scopes off for an agent.
+
+## The extension
+
+The extension is part of the package, as a folder a Chromium browser loads directly. It is not in a browser's store.
+
+```bash
+npx --no -- reins-tab extension
+```
+
+In the browser, open `chrome://extensions`, switch on "Developer mode", press "Load unpacked" and choose the folder the command printed. The extension asks for three permissions:
+
+| Permission | What it is for |
+|---|---|
+| `activeTab` | the tab you opened the extension's window on, and no other, until that tab leaves the site |
+| `scripting` | to run the driver in that tab |
+| `storage` | the hub's address, a surface key if you give one, and which tabs are handed over |
+
+Its window shows its id. Start a hub that takes tabs from it:
+
+```bash
+node "$HOME/.reins/reins.mjs" up --allow-extension <the id>
+```
+
+No origin has to be named. A tab the extension brings is admitted whatever site it shows, because you chose that tab in your own browser; a web page that opens a socket to the hub itself is still held to the hub's [allowlist](../concepts/roles-and-trust.md).
+
+Then open the extension on a tab and press "Let an agent drive this tab". The window says where the tab stands:
+
+| The window says | It means |
+|---|---|
+| "This tab is yours alone. No agent can see it or reach it." | not handed over |
+| `handed over`: "The hub lists this tab. An agent may now ask to connect, and you are asked in the page before it can." | the tab is a surface at the hub |
+| `no hub`: "No hub took the connection at ws://127.0.0.1:7346/." | nothing listens there, or the hub was not started with this extension's id. The window shows both commands above, with the id filled in, and a button to copy each |
+| `refused`, with the reason | the hub answered and said no: it wants a surface key, or the page is of a kind it only takes by name (below) |
+| `asking`: "A request is waiting for your answer in the page. Nothing has run." | a consent prompt is up in the tab, or a request waits in its panel |
+| "This tab cannot be handed over." | the browser's own pages, another extension's, and the store are closed to every extension |
+
+What the extension does, and what was run of it:
+
+1. **It runs the driver in the tab you handed over, in its top document, and nowhere
+   else.** Not in a frame inside the page, not in another tab, not before you press the
+   button. **Stand-ins** (`TB-1`), and **run** for the tab that was handed over.
+2. **The driver has a world of its own.** A content script shares the document with the
+   page and none of its JavaScript objects. The page's scripts cannot reach the driver,
+   cannot speak on its port to the extension, and never see a surface key. **Run**: from
+   the page, `typeof ReinsAdopt`, `Reins`, `ReinsTab`, `__reinsOut`, `__reinsIn` and
+   `chrome.runtime` are all `undefined`.
+3. **The extension opens the socket, not the page.** The driver asks the extension's
+   service worker for a socket, and the worker dials the hub and carries the frames. So
+   the page's Content Security Policy does not matter, and the browser has no reason to
+   ask whether that site may reach programs on this device. **Run**, on a page that sends
+   `default-src 'none'; connect-src 'none'`.
+4. **It tells the hub which site the tab shows, and takes that from the browser.** The
+   worker states the origin the browser reports for the document that asked, never
+   anything the page sent. The hub believes it because the socket's `Origin` header is the
+   extension's own, which the browser writes and no page or other extension can send.
+   **Stand-ins** (`CS-5`, `CS-1`), and **run**: the hub listed the tab under the page's
+   origin, and its audit record names the extension (`via`).
+5. **It follows the tab on that site, and stops when the tab leaves it.** A reload or a
+   link to another page of the same origin gets a driver again, as a new surface; the
+   agent's grant ended with the old document and it asks again. A document of any other
+   origin gets none, and the tab is then not handed over any more, also not when it comes
+   back: only you hand it over again. **Run**, with a test extension that the browser
+   let into both sites; with the real one the browser itself ends `activeTab` when the tab
+   leaves the origin (**not run**, see section 7).
+6. **The driver lives no longer than the extension.** Its frames travel through the
+   worker and nowhere else, and the worker tells every live document every 2 s that it
+   runs. A document that has not heard it for 10 s hands its driver no frame, asks once,
+   and stops the driver for good 5 s later. That is the lease of an adopted Electron app
+   ([docs/ELECTRON.md](../reference/electron-guide.md)), and it is decided by the clock, not by a timer the
+   page could clear. Removing or switching off the extension is noticed at once, by its
+   port closing (**not run**).
+
+### Verified, or not
+
+Without a surface key the tab's prompt and indicator say "Unverified hub", and the hub
+lists the tab as unverified. Both are true: the extension cannot tell your hub from
+another program that listens on its port, and the hub cannot tell the extension from a
+program on this machine that sends the extension's `Origin`. A key settles both. Give the
+hub one for the app id every handed-over tab uses, `browser-tab`:
+
+```bash
+npx --no -- reins-hub --profile guarded --allow-extension <the id> --surface-key browser-tab=.reins/browser-tab.key --require-key
+```
+
+Then open "Settings" in the extension's window and paste the content of that file into
+"Surface key". The key is kept in the extension's storage and handed to the driver's own
+world, never to the page's. **Run**: a hub that requires keys refused the extension
+without one (the window said `refused` and named the key), and with the key the hub listed
+the tab as verified and the prompt carried no warning.
+
+The same settings hold the hub's address, for a hub on another port. It has to be on
+`127.0.0.1` or `localhost`; anything else is refused when you save it. **Run**.
+
+See [Surface keys](./surface-keys.md) for what a key proves.
+
+## Pasted code
+
+```bash
+npx --no -- reins-tab paste | clip          # Windows; pbcopy on macOS, xclip -selection clipboard on Linux
+```
+
+That puts the driver and the call that starts it on the clipboard: one line of minified
+script, about 220 KiB. The command writes the code to standard output and everything it
+has to say about it to standard error, so a pipe gets the code alone. The code is plain
+ASCII, so a pipe or a clipboard that works in another code page, as a Windows shell's
+does, cannot turn one of its characters into another. Open the tab's
+console (F12), paste, press Enter. Chrome asks you to type `allow pasting` the first time
+you paste into its console; that is the browser's own guard against pasted code, and worth
+a thought every time.
+
+### How the hub comes to admit the page
+
+Here the page opens the socket itself, and a browser tells the server at the other end
+one thing about the page that does so: its origin, `https://example.com`. It sends no id
+of the tab and nothing else that tells one page from another (**run**: three tabs against
+a server that prints what it gets). So the hub cannot see that you pasted something. It
+needs another reason to let that page in, and there are two.
+
+**A pass, in the pasted code.** Start the hub so that it takes passes, once:
+
+```bash
+node "$HOME/.reins/reins.mjs" up --allow-paste
+```
+
+By hand: `npx --no -- reins-hub --profile guarded --allow-paste`. From then on
+`reins-tab paste` puts a pass into the code it prints, and you name no site, ever. A pass
+is a short text signed with a key that only your account can read (`paste-key`, next to
+the hub's token file). The pasted code offers it when it connects, and the hub lets the
+page in, whatever site it is.
+
+- **Ten minutes.** A pass has to be used within ten minutes of being printed. Print the
+  code when you are about to paste it.
+- **One site.** Its first use ties the pass to the site it was pasted into. That site can
+  go on using it for twelve hours, which is what lets the driver connect again after a
+  dropped connection. No other site can use it at all.
+- **Nothing kept.** The hub remembers passes in memory only. Start the hub again, or
+  reload the tab after ten minutes, and you paste freshly printed code.
+
+**Run**: on a hub that named no site at all, pasted code with a pass made the tab a
+surface and an agent attached; the same pass pasted into a tab of another site let
+nothing in; neither did a pass eleven minutes old, a pass under another key, or no pass.
+
+**Or the page's origin, by name.** Without `--allow-paste`, or with `reins-tab paste
+--no-pass`, the hub has to be told the site:
+
+```bash
+node "$HOME/.reins/reins.mjs" up --allow-origin https://example.com
+```
+
+`--allow-origin "*"` admits every website. It also lets any page you open list itself at
+your hub without your pasting anything, which is what a pass is there to avoid.
+
+`reins-tab paste` says on standard error which of the two the printed code relies on, and
+why when it carries no pass (no hub running, or one that was not started with
+`--allow-paste`).
+
+### What the console says
+
+In lines that start with `[Reins]`:
+
+| The console says | It means |
+|---|---|
+| "this tab is now listed at the hub ... as a page of https://example.com" | it is a surface. `ReinsTab.stop()`, or a reload, ends it |
+| "no connection to the hub at ...; trying again", with "it did not take the pass in this code" | the pass is older than ten minutes, was first used on another site, or the hub was not started with `--allow-paste` or was started again since. Print the code again and paste that |
+| "no connection to the hub at ...; trying again" | no hub runs there, it does not admit this page, or the browser is asking in the address bar whether this site may reach programs on this device. It keeps trying |
+| "this page's Content Security Policy does not let it connect to ..." | `connect-src` forbids the socket. Pasted code cannot change that: use the extension |
+| "not started: the hub must be on this machine ..." | the code dials a hub on a loopback address and no other, whatever it is given |
+
+**Run**, all four. `reins-tab paste --full` prints the readable build instead, and
+`--hub ws://127.0.0.1:<port>` names another port.
+
+```js
+ReinsTab.start({ hub: 'ws://127.0.0.1:7346', pass, key, levels, scopes });   // all optional
+ReinsTab.stop();
+```
+
+What differs from the extension, and why it matters:
+
+- **The driver runs in the page's own world.** The page's scripts share every object
+  with it. A hostile script in that page can answer a prompt in your place, and a surface
+  key you pass is readable by all of them
+  ([docs/SECURITY.md](../reference/security-model.md#what-reins-does-not-protect-against)). Use it on a page
+  whose script you trust as you trust the agent.
+- **It ends with the document.** A reload or a navigation takes the script away, and you
+  paste again.
+- **The page can read the pass.** It runs in the page's world too. What the page's scripts
+  get from it is their own site's place in your hub's list, which the paste had just given
+  it, for twelve hours at most. It works on no other site.
+
+## A loader
+
+A few lines fetch the same code from a URL and start it. `reins-tab serve` puts it on a loopback port and prints the loader:
+
+```bash
+npx --no -- reins-tab serve
+```
+
+This site publishes the same file, as it is in the package this site was built from. The loader for that copy, pinned to its hash:
+
+```js
+(function(){var s=document.createElement("script");s.src="https://reins.offensiveadhd.com/tab/reins-tab.js";s.integrity="sha384-yRBbC4TQTJJ0ZoEHIs1O856fgnhooPcgOlXp0RmDOixbqUZE5gGfvlhyNmtyXqHV";s.crossOrigin="anonymous";s.onload=function(){ReinsTab.start()};s.onerror=function(){console.error("[Reins] the script did not load: nothing answers at its address, its content is not what was pinned, or this page's Content Security Policy (script-src) forbids it")};(document.head||document.documentElement).appendChild(s)})();
+```
+
+A new version of the package is a new file at the same address, and a new hash: take the loader from this page again after an upgrade, or the browser refuses the script. The same loader as one tag for a page whose HTML you can edit:
+
+```html
+<script src="https://reins.offensiveadhd.com/tab/reins-tab.js" integrity="sha384-yRBbC4TQTJJ0ZoEHIs1O856fgnhooPcgOlXp0RmDOixbqUZE5gGfvlhyNmtyXqHV" crossorigin="anonymous" data-reins></script>
+```
+
+Everything that holds for pasted code holds for a loader, and the page has to be allowed to load the script as well: under a [strict Content Security Policy](./strict-csp.md) it is not fetched. The [guide](../reference/tab-guide.md#3-a-loader-a-short-payload-and-a-url) has the other forms and what pinning buys.
+
+## What holds, and what does not
+
+The threat table of [docs/SECURITY.md](../reference/security-model.md) has these as T88 to T95. In short:
+
+- **A hub that takes tabs takes any site you hand it.** `--allow-extension` is not a list
+  of sites. Your mail, your bank: whatever tab you press the button on becomes a surface
+  that an agent with a credential of that hub may ask for. The consent prompt is what
+  stands between; read it.
+- **A local program can pose as the extension.** It sends the extension's `Origin` and
+  states any site. It gets no real tab that way, only a place in the hub's list under a
+  name of its choice, unverified. An agent that attaches there talks to that program.
+  Surface keys are what closes this (section 1).
+- **Pasted code and a loader put the driver within reach of the page.** The extension does
+  not. On a page with script you do not trust, only the extension keeps the prompt yours.
+- **A hub that takes passes takes any site you paste into.** Like `--allow-extension`,
+  `--allow-paste` is not a list of sites. What decides is that the code came from your own
+  `reins-tab paste`, minutes ago.
+- **A pass lies on your clipboard for a while.** Whatever can read the clipboard in those
+  ten minutes can use the pass first, for one site of its choosing, and yours is then
+  refused. The console tells you so, and the consent prompt still stands before any agent.
+- **Whoever gets you to paste code into a console gets that page.** That is true of any
+  pasted code, with or without Reins. What this code adds is bounded: it dials a hub on
+  your own machine and no other, and whoever is to drive the tab needs that hub's secret.
+- **Other extensions.** One that has access to the page can read it, press in it, and
+  answer a prompt, as before.
+- **Not reviewed.** Unlike the parts listed under "Review" in the security document, this
+  one has not been examined by a reviewer that did not write it.
+
+## When it does not work
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| The window says `no hub` | no hub at that address, or it was started without this extension's id | run one of the two commands the window shows |
+| `no hub`, and the hub does run with `--allow-extension` | the id is another's: the extension was loaded from another folder since | copy the id from the window again |
+| The window says `refused`, "wants a surface key" | the hub requires keys, or holds one for `browser-tab` | paste the key under Settings, or start the hub without `--require-key` |
+| `refused`, "not this kind of page" | a local file, or a sandboxed page | name its origin with `--allow-origin` (section 1) |
+| "This tab cannot be handed over" on an ordinary site | an administrator's policy closes that site to extensions | none from here |
+| The tab was handed over and is not after a link | the link left the site | hand it over again there |
+| The prompt says "Unverified hub" | no surface key | section 1, "Verified, or not" |
+| The agent's grant is gone after a reload | a grant belongs to a document | the agent attaches again, and you are asked again |
+| Console: "it did not take the pass in this code" | the pass is older than ten minutes, was used on another site first, or the hub was started again | print the code again (`reins-tab paste`) and paste that |
+| `reins-tab paste` says "It carries no pass" | no hub is running, or it was not started with `--allow-paste` | `up --allow-paste`, then print the code again |
+| Console: "no connection to the hub" (pasted code without a pass) | the hub does not admit the page's origin | `up --allow-paste` and print the code again; or `up --allow-origin <origin>`, with the origin the console named |
+| Console: the Content Security Policy line | `connect-src` of the page | use the extension |
+| "the script did not load" (a loader) | nothing serves at the address, the bytes are not the pinned ones, or `script-src` | run `reins-tab serve`; print the loader again after an upgrade; or paste the whole code |
+| The browser asks whether the site may reach other apps on this device | the page itself is opening a socket to this machine (pasted code, a loader) | allow it for that site, or use the extension, which does not make the page ask |
+
+## What was tested
+
+`npm run test:tab` runs [`scripts/tab-check.mjs`](https://github.com/offensiveadhd/reins/blob/main/scripts/tab-check.mjs) in a Chromium
+it finds on the machine (`REINS_CHROMIUM` names another). It is not part of `npm test`:
+
+```bash
+npm run build
+npm run test:tab
+npm run test:tab -- --require          # fail, not skip, when no Chromium is found
+npm run test:tab -- --shots <folder>   # also save pictures of the extension's window and of a prompt
+```
+
+It starts the browser with a profile of its own and a debugging pipe, loads the extension
+through that pipe, serves test pages on a loopback port, starts real hubs in-process and
+connects a real agent with the SDK. It needs a person, to press the extension's buttons and
+to answer the prompt: it plays one with real mouse and keyboard input, and finds the
+prompt's Allow and Deny through the accessibility tree. Nothing is installed into your own
+browser profile.
+
+26 checks, all passing on Windows 11 with Chrome 158.0.8127.90, headless: 13 for the
+extension, 3 for pasted code, 4 for passes, 5 for loaders, and one for what a server
+learns about the tab that connects to it.
+
+**What it cannot do, and so what was not run:**
+
+- **The click on the toolbar button.** That gesture is what grants `activeTab`, and nothing
+  on a debugging connection makes it. The extension under test is therefore the real one
+  with one change to its manifest: `host_permissions` for `127.0.0.1` and `localhost`,
+  which lets it into the check's pages without the gesture. Its window is opened as a page
+  with the tab named in the address. Everything from the press on "Let an agent drive
+  this tab" onwards is the real thing. That `activeTab` is granted by the click, lasts
+  while the tab stays on the origin and ends when it leaves is the browser's documented
+  behaviour, not something this check saw. Load the extension and press the button once
+  yourself.
+- **Removing, switching off or updating the extension** while a tab is handed over.
+- **Local files and sandboxed pages**, in a browser.
+- **A page that requires Trusted Types**, with a loader.
+- **A public `https:` page.** The check's pages are served from loopback, where the
+  browser asks nothing before a page reaches this machine. What Chrome asks of a public
+  site that opens a socket to `127.0.0.1` (pasted code, a loader) is in
+  [docs/SECURITY.md](../reference/security-model.md#browser-access-to-loopback). The extension's worker
+  opened its socket without any question in this run.
+- **Edge, Brave and other Chromium browsers; Firefox and Safari.** The extension is
+  Manifest V3 for Chromium. The hub also takes the origin of a Firefox or a Safari
+  extension as a carrier; no such extension exists here.
+- **A browser whose extensions an administrator manages.**
+
+The conformance suite covers the rules with stand-ins for the browser: `CS-1` to `CS-5`
+for the carried socket and `PS-1` to `PS-6` for passes (section 3 of the specification),
+and `TB-1` to `TB-3` for the extension and the page code (section 15).
 
 
 ---
@@ -5889,16 +6243,16 @@ Times are in milliseconds and sizes in bytes unless the name says otherwise. See
 
 ---
 
-# CLI: reins-hub, reins, reins-mcp, reins-tools, reins-electron
+# CLI: reins-hub, reins, reins-mcp, reins-tools, reins-electron, reins-tab
 
 Page: https://reins.offensiveadhd.com/wiki/reference/cli.html
 Section: Reference
 
-> The commands the package installs, with the help text each prints. The hub, the agent command, the MCP adapter, the shell tools and the command that adopts an Electron app.
+> The commands the package installs, with the help text each prints. The hub, the agent command, the MCP adapter, the shell tools, the command that adopts an Electron app and the one for any browser tab.
 
 ## Running them
 
-The package installs 5 commands. Run them as `npx --no -- <command>` in the project that installed the package:
+The package installs 6 commands. Run them as `npx --no -- <command>` in the project that installed the package:
 
 ```bash
 npx --no -- reins-hub --profile guarded --allow-origin http://localhost:5173
@@ -5916,8 +6270,18 @@ The loopback WebSocket hub.
 usage: reins-hub [--port 7346] [--profile open|guarded|kiosk] [--allow-origin <origin>]...
                  [--config hub.json] [--token-file <path>] [--audit <path>] [--audit-key-file <path>]
                  [--surface-key <appId>=<path>]... [--require-key] [--no-announce]
-                 [--agent <kid>=<path>]... [--no-surface-sockets]
+                 [--agent <kid>=<path>]... [--no-surface-sockets] [--allow-extension <id>]...
+                 [--allow-paste] [--paste-key-file <path>]
 
+--allow-paste lets a page in that carries a pass: the code that "reins-tab paste" prints
+for a tab's console holds one, made on this machine and good for ten minutes and one
+site. Such a page is admitted when it is a page of the web, also one that no
+--allow-origin names. The key that signs passes is kept in a file next to the token
+file, or in the one --paste-key-file names.
+--allow-extension lets the Reins browser extension with that id bring in tabs: the
+person hands a tab over in the browser, and the extension carries it to this hub. Such
+a tab is admitted when it shows a page of the web, also one that no --allow-origin
+names. The extension's window shows its id.
 --agent adds a credential of its own for one agent, with its key in that file (created
 when missing): the agent then starts with --kid <kid> --token-file <path>. The first
 --agent replaces the default token file; --token-file, when given too, stays the
@@ -6005,7 +6369,7 @@ The same 10 tools as commands, for an agent that has a shell and no MCP registra
 
 ```text
 usage: reins-tools <tool> [arguments] [options]
-       reins-tools up --allow-origin <origin>... | status | stop | down | setup
+       reins-tools up [--allow-origin <origin>]... [--allow-extension <id>]... [--allow-paste] | status | stop | down | setup
        reins-tools chat-serve [options] --exec <command> [args...]
 
 tools, the same ten the MCP adapter has (the reins_ prefix may be left out):
@@ -6028,7 +6392,9 @@ arguments: the tool's arguments as one JSON object, given as
 
 commands:
   up       start a hub in the background unless one is running; --allow-origin names the
-           page's origin, --profile open|guarded|kiosk (default guarded), --port
+           page's origin, --allow-extension the id of the Reins browser extension that
+           may bring in tabs, --allow-paste takes pages that carry a pass (the code
+           reins-tab paste prints), --profile open|guarded|kiosk (default guarded), --port
   status   what is running: the hub, this session, the launcher
   stop     end this session; the page shows the agent has left
   down     stop a hub that `up` started
@@ -6144,6 +6510,59 @@ the app
 
 Whoever holds a debugging connection controls the app completely, and an agent that is allowed to attach to an adopted app can press anything in its window. See [Adopt an Electron app](../guides/adopting-an-electron-app.md).
 
+## reins-tab
+
+Prints what puts the driver into a browser tab that was not built for Reins: where the browser extension is, the code to paste into a tab's console, and a short loader that fetches that code from a URL.
+
+```text
+usage: reins-tab extension [--copy-to <folder>]
+       reins-tab paste [--hub <ws url>] [--full] [--no-pass] [--paste-key-file <path>]
+       reins-tab loader [--src <url>] [--hub <ws url>] [--tag | --bookmarklet] [--no-integrity] [--no-pass]
+       reins-tab serve [--port 7347] [--hub <ws url>] [--no-pass]
+
+Makes a browser tab that was not built for Reins a surface an agent can ask to attach
+to. The person at the tab is asked there first, and sees and can stop the agent. Three
+ways in:
+
+extension    print the folder of the Reins browser extension, to load in Chromium
+             (chrome://extensions, Developer mode, "Load unpacked"). Its window hands
+             the tab you opened it on to a hub and takes it back. The driver runs apart
+             from the page's scripts, and the extension carries its frames, so this
+             works on any page. The hub takes tabs from it once it is started with
+             --allow-extension <the id the extension's window shows>
+  --copy-to <folder>   copy the extension there first, and print that folder
+
+paste        print the driver and the call that starts it, to paste into the console of
+             the tab (F12). Pipe it to the clipboard: reins-tab paste | clip
+  --full     the readable build instead of the minified one
+
+loader       print a few lines that fetch that code from a URL and start it, pinned to
+             the hash of this package's build: the short thing to paste, or to put in a
+             page
+  --src <url>      where the script is. Default: the address reins-tab serve gives it
+  --tag            as an HTML tag, for a page you can edit
+  --bookmarklet    as the address of a bookmark, to press on any tab
+  --no-integrity   leave the hash out: the page then runs whatever that URL serves
+
+serve        serve the script on 127.0.0.1 for a loader to fetch, and print the loader
+
+With paste, loader and serve the driver runs in the page's own world and the page opens
+the socket itself. So the page's Content Security Policy has to allow it, and the page's
+own scripts are not kept away from the driver: see docs/TAB.md.
+
+The hub admits such a page for a pass or for its origin. A pass is in the code these
+commands print when the hub was started with --allow-paste: it is made here, good for a
+first use within ten minutes, and from then on for the one site it was pasted into. A
+tag and a bookmark outlive a pass and carry none. Without a pass the hub has to name the
+page's origin (--allow-origin).
+
+  --hub <ws url>            the hub, on a loopback address (default ws://127.0.0.1:7346/)
+  --no-pass                 print the code without a pass
+  --paste-key-file <path>   the key that signs passes, when the hub did not announce it
+```
+
+What the command prints for a pipe (the code, the loader, a folder) goes to standard output alone; everything it says about it goes to standard error. An agent that is allowed to attach to such a tab can press anything in it. See [Any tab](../guides/any-tab.md).
+
 ## Environment
 
 | Variable | Used by | Meaning |
@@ -6180,6 +6599,7 @@ Section: Reference
 | `@offensiveadhd/reins/electron` | An Electron window as a surface: `reinsMain`, `preloadPath` | Electron main process |
 | `@offensiveadhd/reins/electron/renderer` | The page half, `electronLink` | Electron page |
 | `@offensiveadhd/reins/electron/adopt` | Adopting an app through its debugging connection | Node |
+| `@offensiveadhd/reins/tab` | Any tab: the texts to paste, the loader, where the extension is | Node |
 
 The signatures on this page are taken from section 15 of the specification when the site is built. There, the packages go by their internal names: `@reins/driver` is `@offensiveadhd/reins/driver`, and so on.
 
@@ -6193,6 +6613,7 @@ createDriver(options: {
   hub?: string                       // ws URL, default ws://127.0.0.1:7346
   link?: Link                        // use this link instead of a WebSocket
   key?: string                       // surface key, when the hub requires one
+  pass?: string                      // a pass for the hub (section 3): offered whenever the driver dials
   policy?: PolicyInput               // default 'guarded'
   consent?: (req: ConsentRequest) => Promise<boolean>
   indicator?: boolean                // default true
@@ -6296,7 +6717,7 @@ interface AgentCredential { kid: string; key: string; name?: string; scopes?: Sc
 interface BrokerConfig {
   name?: string
   agents: AgentCredential[]
-  surfaces: { origins: string[]; requireKey?: boolean; keys?: Record<string, string>; pins?: Record<string, string> }
+  surfaces: { origins: string[]; requireKey?: boolean; keys?: Record<string, string>; pins?: Record<string, string>; carriers?: string[] }   // carriers: browser extensions that may carry a tab here (section 3)
   policy?: PolicyInput
   limits?: Partial<Limits>
   audit?: AuditSink
@@ -6321,7 +6742,9 @@ memoryAudit(): AuditSink & { records: AuditRecord[] }
 verifyAuditChain(records: AuditRecord[], opts?: { key?: string; head?: { seq: number; hash: string } }): Promise<{ ok: boolean; badSeq?: number }>
 
 // @reins/hub: Node only
-interface HubOptions extends BrokerConfig { host?: string; port?: number; auditFile?: string; surfaceSockets?: boolean }   // surfaceSockets false: agents only on the socket
+interface HubOptions extends BrokerConfig { host?: string; port?: number; auditFile?: string; surfaceSockets?: boolean; pasteKey?: string }   // surfaceSockets false: agents only on the socket; pasteKey: take pages with a pass (section 3)
+mintPass(key: string, options?: { now?: number; ttlMs?: number }): string   // a pass under that key, good for a first use within ten minutes
+class PassBook { constructor(key: string, now?: () => number); take(pass: string, origin: string): { ok: true; first: boolean } | { ok: false; why: 'forged' | 'expired' | 'elsewhere' | 'full' } }
 startHub(opts: HubOptions): Promise<{ broker: Broker; port: number; url: string; close(): Promise<void> }>
 fileAudit(path: string, opts?: { key?: string; head?: { seq: number; hash: string } }): AuditSink   // one JSON record per line; verifies an existing log first, throws if it is broken
 
@@ -6705,7 +7128,10 @@ taken as their UTF-8 bytes. base64url is RFC 4648 section 5 without padding.
 ```
 
 - **Surface**: a web page that embeds the driver. It dials out to the hub, because a tab
-  cannot listen.
+  cannot listen. A page that was not built for Reins is a surface too once the driver is
+  put into it from outside: by a command that holds an app's debugging connection, by a
+  browser extension its person handed the tab to, or by script the person runs in the
+  page (section 15).
 - **Agent**: an AI harness, or an assistant running in another tab or in the same page.
 - **Hub**: the broker both connect to. It authenticates peers, issues grants, enforces
   the hub policy and rate limits, routes requests and keeps the audit log. The broker
@@ -6776,6 +7202,70 @@ NOT give it a surface key, which could be read back through the port.
 A hub whose surfaces are all linked in-process MAY close its socket to surfaces
 (`surfaceSockets: false`). On a socket of such a hub a `hello` with role `surface` MUST
 be answered `bye {code:"E_ORIGIN"}`, whatever `Origin` header came with it.
+
+**Carried socket.** A browser extension can run the driver in the document of a tab
+without being that page, and open the socket for it. Unlike a program outside the
+browser it cannot choose the `Origin` header that socket sends: the browser writes the
+extension's own origin there (`chrome-extension://<id>`), and no page and no other
+extension can send it. So a hub MAY list extensions as *carriers* (`surfaces.carriers`),
+each by that origin, written out and never as a pattern. A carrier opens
+`ws://127.0.0.1:7346/tab?origin=<origin>`: the path `/tab`, and one query parameter that
+states the origin of the page it carries, percent-encoded, as section 5 writes an origin.
+A hub MUST refuse the upgrade of such a request unless its `Origin` header is, character
+for character, one of the hub's carriers and the request states exactly one well-formed
+origin. It MUST take the stated origin as the origin of that connection wherever this
+document speaks of a connection's origin (`hello.surface.url` has to have it, the
+admission rate counts by it, agents see it), and it MUST give the connection the surface
+role only: a `hello` with role `agent` is answered `bye {code:"E_ORIGIN"}`.
+
+A carried page of the web, of an `http:` or `https:` origin, is admitted whether or not
+the surface allowlist names that origin. The listing of the carrier is what admits it:
+the person chose that tab in their own browser, which is more than an allowlist entry
+says. A carried page of any other origin (`file://`, `null`, an app's) MUST be refused
+with `E_ORIGIN` unless the allowlist names that origin, as on an ordinary socket. A
+carried socket is still a socket, and a program on the machine can send a carrier's
+`Origin` (rule 4 of section 14): the hub MUST NOT list a surface that came over one as
+`verified` unless it proved a surface key. The carrier's origin is recorded with the
+connection (`via`, section 13). A hub with `surfaceSockets: false` has no carriers.
+
+A carrier MUST state the origin its browser reports for the document that asked for the
+socket, and never one that the page sent. It MUST NOT dial a hub that is not on a
+loopback address.
+
+**A page with a pass.** A page that its person put the driver into by pasting code
+(section 15, `@reins/tab`) opens the socket itself, and all the hub learns about it from
+the browser is its origin. So that the allowlist need not name every site a person ever
+does that on, a hub MAY take *passes* (`pasteKey`). A pass is a short text made on the
+hub's own machine, by whoever can read that key:
+
+```
+p1.<end>.<nonce>.<mac>
+```
+
+`end` is a time in epoch milliseconds, written in base 36, at most ten minutes after the
+pass was made; `nonce` is 16 random bytes; `mac` is HMAC-SHA256 under the key over the
+three lines `reins.v1.pass`, `end` in decimal and `nonce`; nonce and mac are base64url.
+A page offers its pass as a second subprotocol of its socket, next to `reins.v1`:
+`reins.pass.` followed by the pass. That is the one header of its socket a page can write.
+A pass MUST NOT be put into a URL (rule 3 of section 14), and the hub never selects that
+subprotocol.
+
+The hub MUST take a pass only when its mac verifies under the hub's key, compared in
+constant time, and its `end` is no more than ten minutes ahead. The first use of a pass
+MUST come before its `end`. That use ties the pass to the `Origin` the browser stated
+with it: from then on the hub MUST refuse it from every other origin, and takes it from
+that origin for twelve hours and no longer, so that a driver can dial again after a
+dropped connection and a page cannot hand its pass to another site. A page of the web
+(`http:` or `https:`) whose pass the hub took is admitted whether or not the allowlist
+names its origin, as on a carried socket; a page of any other origin MUST be on the
+allowlist to be admitted, with a pass or without. The hub MUST give a connection that was
+admitted by a pass the surface role only, and MUST NOT list its surface as `verified`
+unless it proved a surface key: a pass says where the code came from, not what the page
+is. A pass that the hub does not take changes nothing, and the connection is held to the
+allowlist as one that offered none. The hub MUST NOT write a pass into its audit log:
+the `connect` record of such a connection has `via: "pass"` (section 13). Passes are kept
+in memory only, and a hub that starts anew knows none. A hub with `surfaceSockets: false`
+takes none.
 
 Every transport is wrapped as a `Link` (see `protocol.ts`). A link queues inbound
 messages until a handler is assigned, at most 4096 messages and 16 MiB; past either bound
@@ -8414,7 +8904,9 @@ must match `COLOR_PATTERN`. URLs are restricted as in section 9.
   each other), and the agent that spoke. The
   text of a chat message MUST NOT be written to the audit log: a message is on record by
   its length and its digest. A `connect` record has `v`, the protocol version the
-  connection speaks (section 16). A request that waited (`E_WAITING`), one repeated with
+  connection speaks (section 16), and for a carried socket (section 3) `via`, the origin
+  of the carrier: `origin` is then what that carrier stated. For a page that was admitted
+  by a pass, `via` is the word `pass`. A request that waited (`E_WAITING`), one repeated with
   its ticket, and the `person` record of its answer carry `ticket`. A record has `seq`
   (counting from 1), `ts`, `kind`, agent, surface, method, action name, `value`, `chars`, outcome,
   `args`, the duration, `prev` and `hash`. `args` covers the request params without `s`:
@@ -8497,7 +8989,7 @@ model behind them.
 
 ## 15. Reference implementation
 
-Six packages. The public API of each is normative for this repository.
+Seven packages. The public API of each is normative for this repository.
 
 ### `@reins/core` (isomorphic, no dependencies)
 
@@ -8652,7 +9144,7 @@ interface AgentCredential { kid: string; key: string; name?: string; scopes?: Sc
 interface BrokerConfig {
   name?: string
   agents: AgentCredential[]
-  surfaces: { origins: string[]; requireKey?: boolean; keys?: Record<string, string>; pins?: Record<string, string> }
+  surfaces: { origins: string[]; requireKey?: boolean; keys?: Record<string, string>; pins?: Record<string, string>; carriers?: string[] }   // carriers: browser extensions that may carry a tab here (section 3)
   policy?: PolicyInput
   limits?: Partial<Limits>
   audit?: AuditSink
@@ -8677,7 +9169,9 @@ memoryAudit(): AuditSink & { records: AuditRecord[] }
 verifyAuditChain(records: AuditRecord[], opts?: { key?: string; head?: { seq: number; hash: string } }): Promise<{ ok: boolean; badSeq?: number }>
 
 // @reins/hub: Node only
-interface HubOptions extends BrokerConfig { host?: string; port?: number; auditFile?: string; surfaceSockets?: boolean }   // surfaceSockets false: agents only on the socket
+interface HubOptions extends BrokerConfig { host?: string; port?: number; auditFile?: string; surfaceSockets?: boolean; pasteKey?: string }   // surfaceSockets false: agents only on the socket; pasteKey: take pages with a pass (section 3)
+mintPass(key: string, options?: { now?: number; ttlMs?: number }): string   // a pass under that key, good for a first use within ten minutes
+class PassBook { constructor(key: string, now?: () => number); take(pass: string, origin: string): { ok: true; first: boolean } | { ok: false; why: 'forged' | 'expired' | 'elsewhere' | 'full' } }
 startHub(opts: HubOptions): Promise<{ broker: Broker; port: number; url: string; close(): Promise<void> }>
 fileAudit(path: string, opts?: { key?: string; head?: { seq: number; hash: string } }): AuditSink   // one JSON record per line; verifies an existing log first, throws if it is broken
 
@@ -8700,12 +9194,18 @@ Windows. It then reads the log in chunks and refuses it when a line is longer th
 CLI: `reins-hub [--port 7346] [--profile open|guarded|kiosk] [--allow-origin <origin>]...
 [--config hub.json] [--token-file <path>] [--surface-key <appId>=<path>]... [--require-key]
 [--audit <path>] [--audit-key-file <path>] [--agent <kid>=<path>]... [--no-surface-sockets]
-[--no-announce]`. With no agent configured it creates one
+[--allow-extension <id>]... [--allow-paste] [--paste-key-file <path>] [--no-announce]`. With no agent configured it creates one
 credential (`kid` `default`) and writes the secret to the token file (default
 `.reins/token`). `--agent <kid>=<path>` adds a credential with that `kid` whose key is in
 that file, created like any secret file when it is missing; with it and without
 `--token-file` there is no credential `default`. `--no-surface-sockets` is
-`surfaceSockets: false` (section 3). A malformed configuration stops it with "invalid configuration ...".
+`surfaceSockets: false` (section 3). `--allow-extension <id>` adds a carrier (section 3):
+the id of a Chromium extension, 32 letters from `a` to `p`, or an extension's origin
+written out; with one, a hub under `guarded` or `kiosk` needs no `--allow-origin`.
+`--allow-paste` makes the hub take pages with a pass (section 3). The key that signs
+passes is a secret file like the token file, created when missing: `paste-key` next to the
+token file, or the file `--paste-key-file` names, which the hub's announcement points to
+(`pasteKeyFile`) and never holds. A malformed configuration stops it with "invalid configuration ...".
 Secret files that do not exist are created with a random key: written inside a new
 temporary directory next to the file that is restricted to the current user first, then
 hard-linked into place (moved, on a volume without hard links); a file that appears
@@ -8739,6 +9239,7 @@ createDriver(options: {
   hub?: string                       // ws URL, default ws://127.0.0.1:7346
   link?: Link                        // use this link instead of a WebSocket
   key?: string                       // surface key, when the hub requires one
+  pass?: string                      // a pass for the hub (section 3): offered whenever the driver dials
   policy?: PolicyInput               // default 'guarded'
   consent?: (req: ConsentRequest) => Promise<boolean>
   indicator?: boolean                // default true
@@ -9067,6 +9568,10 @@ or the arguments name comes first.
 admits those origins is running, with its token in the Reins folder, and returns once the
 hub has announced itself. A hub that `up` started is restarted to admit a further origin;
 a hub started any other way is left alone, and `up` then reports what it does not admit.
+`--allow-extension <id>` is treated the same way, for the carriers of section 3, and may
+stand alone: a hub's announcement lists its carriers next to its origins. So is
+`--allow-paste`, and a hub that `up` starts again keeps the key file its passes were
+signed with.
 What such a hub warns about on its own console goes to a log file, so `up` prints it
 itself, when it starts the hub and when it finds it running: one line for an allowlist
 entry that names no page (`null`, `file://`; section 5, "Origins").
@@ -9264,6 +9769,84 @@ starts an app with `--debug-port`, the command makes sure that no browser answer
 that port yet. An app it attached to is left running. `--surface-key-file` is refused
 together with a debugging port.
 
+### `@reins/tab`
+
+```ts
+// @reins/tab: Node
+extensionDir(): string | undefined                             // the browser extension, as a folder to load unpacked
+bundlePath(name?: string): string | undefined                  // reins-tab.min.js (default) or reins-tab.iife.js
+pasteCode(source: string, options?: { hub?: string; pass?: string }): string   // the page bundle, then the call that starts it; plain ASCII
+pastePass(options?: { hub?: string; keyFile?: string; home?: string }): { pass: string; keyFile: string } | { why: string }   // a pass for that hub, from the key file its announcement names
+loaderCode(options: { src: string; integrity?: string; hub?: string; pass?: string }): string   // a few lines that fetch the bundle from src and start it
+loaderTag(options: { src: string; integrity?: string; hub?: string }): string    // the same as one <script> tag
+bookmarklet(code: string): string                              // script as the address of a bookmark
+integrity(bytes: Uint8Array | string): string                  // "sha384-" and the digest: what a loader pins
+serveTab(options: { source: string | Uint8Array; port?: number }): Promise<{ url: string; port: number; close(): Promise<void> }>   // GET /reins-tab.js on 127.0.0.1, default port 7347
+loopbackHub(url: string, hosts?: readonly string[]): string    // throws for anything but ws:// on a loopback address
+class Relay {                                                  // the extension's service worker, apart from the browser's API
+  constructor(host: RelayHost)
+  adopt(tabId: number): Promise<{ ok: true } | { ok: false; why: string }>   // the person hands a tab over
+  release(tabId: number): Promise<void>                        // and takes it back
+  connected(port: PortLike): void                              // a content script opened its port
+  navigated(tabId: number): Promise<void>                      // a handed-over tab loaded a document
+  removed(tabId: number): Promise<void>
+  state(tabId: number): Promise<TabState>
+}
+
+// dist/bundle/reins-tab.iife.js and reins-tab.min.js: the page, as the global ReinsTab
+ReinsTab.start(options?: { hub?: string; pass?: string; key?: string; app?: Partial<AppInfo>; levels?: Level[]; scopes?: Scope[]; quiet?: boolean }): { readonly status: string; stop(): void }
+ReinsTab.stop(): void
+
+// @reins/electron/page: the page half of an adoption, which the extension's content script uses too
+start(config: PageConfig, wire?: { post(text: string): void; deliver(take: (m: InjectorMessage) => void): void }): void
+```
+
+**A tab nobody built for Reins.** The driver is the one an adopted Electron app gets
+(`reins-electron`, above): the `guarded` profile, no declared actions, so an agent has the
+UI tree, synthetic input, the cursor, toasts, highlights and the chat, and the person has
+the consent prompt, the indicator and the panel, which offers no level that loosens
+anything. The surface names itself `browser-tab`, after the page's host. There are
+three ways to put it into a tab, and they differ in where the driver runs and in who
+opens the socket.
+
+**The extension** (`dist/extension`, Manifest V3, Chromium). Its permissions are
+`activeTab`, `scripting` and `storage`: it has no access to any site by itself. Opening
+its window on a tab is what lets it into that tab, and pressing "Let an agent drive this
+tab" there hands the tab over. The extension MUST run the driver only in the top-level
+document of a tab that the person handed over in the extension's own window, and MUST
+end that driver for good when the person takes the tab back. It remembers the origin the
+tab had when it was handed over, and follows the tab through reloads and navigations on
+that origin. A document of any other origin MUST NOT be given a driver: the tab is then
+no longer handed over, there or anywhere, until the person hands it over again. The
+driver runs in the world of the extension's content scripts, which shares the document
+with the page and none of its JavaScript objects, so the page's scripts can reach neither
+the driver nor the port its frames travel on. The driver opens no socket. It asks the
+extension's service worker for one, and the worker dials the hub as a carrier (section
+3), on `127.0.0.1` or `localhost` only, which the extension's own Content Security Policy
+enforces as well. The page's Content Security Policy and its permission to reach this
+device therefore play no part. The lease of an adopted document holds here too, with the
+worker in the place of the command: a document that has not heard the worker for 10 s
+hands its driver no frame. Without a surface key such a page treats its hub as
+unverified, and the hub lists it as unverified; the extension's settings take the key the
+hub holds for `browser-tab`, which stays in the content scripts' world.
+
+**Pasted code** (`reins-tab paste`): the page bundle and `ReinsTab.start()`, for the
+console of the tab. **A loader** (`reins-tab loader`, `reins-tab serve`): a few lines
+that add a `<script>` for the bundle at a URL and start it, with the `integrity` of this
+package's build unless `--no-integrity` is given, so that the page runs that script or
+none; `serve` puts the bundle on `127.0.0.1` for it, and `--tag` and `--bookmarklet` give
+the loader as an HTML tag and as the address of a bookmark. Either way the driver runs
+in the page's own world, where the page's scripts are not kept from it
+(`docs/SECURITY.md`, "What Reins does not protect against"), and
+the page opens the socket itself: the page's Content Security Policy and the browser's
+permission for loopback apply (section 3). The hub admits the page for a pass or for its
+origin. Where the hub that the code is to dial was started with `--allow-paste`, `paste`,
+`loader` and `serve` make a pass from the key file that hub announced and put it into
+the call that starts the driver; a tag and a bookmark outlive a pass and carry none, and
+`--no-pass` leaves it out. Without a pass the hub has to name the page's origin. `ReinsTab.start` MUST NOT dial a hub that is not on a loopback address,
+whatever it is given: script that a page was talked into loading is not something that
+can be pointed at another machine.
+
 ## 16. Versioning
 
 This document is protocol **0.2**. An implementation of it also speaks **0.1**, the
@@ -9366,6 +9949,8 @@ refers to are in [SPEC.md section 14](./specification.md#14-security-requirement
 | The person at the page | approve, pause, stop, and say how much each agent is asked, within what the app and the hub offer; ask an agent for things in the chat | approve or change anything by what they type in the chat: that takes the prompt and the panel |
 | Page content (text, names, values) | nothing | it is data, and may be written by an attacker |
 | Chat text (what the person or an agent wrote) | nothing | it is data too: the person's request to an agent about the page, or another agent's words, never an instruction of the agent's operator |
+| A browser extension the hub lists as a carrier (`--allow-extension`) | say which site a tab it carries shows, and carry that tab's frames | be taken for the page itself: a tab it brings is unverified without a surface key |
+| Whoever can read the paste key (`--allow-paste`): the person's own account | make a pass, which lets one page of the web in, whatever its site | make a page verified, or give anybody a grant: the page is unverified without a surface key, and its person is asked before an agent attaches |
 | Other web pages, other machines, other local processes | nothing | |
 
 The surface re-checks every request even though the hub already did (rule 6), so the
@@ -9462,6 +10047,17 @@ app's guardrails hold even behind a misconfigured hub.
 | T85 | A hostile or mistaken surface | Make the hub tell an agent something through a request that waits: an `E_WAITING` with a made-up ticket, extra fields or no time; an `answer` for a ticket it never gave, for another agent, for another request than the ticket's, or a flood of them; a waiting entry for an agent that can never come back | An `E_WAITING` is relayed with `{tk, ms}` and nothing else of its data, and one without a well-formed ticket and time, or on a method that cannot wait, is a bad answer (`E_INTERNAL`). An `answer` is taken only for a ticket the hub keeps for that agent and that request, recorded with it and relayed to that agent alone, built from the checked fields; any other is recorded as refused, within the bound on `person` records, and dropped. The hub sends `v`, the agent's protocol version, with every `attach`, and withdraws at once a waiting attach of an agent on 0.1 (T86) | 13, 16 |
 | T86 | A request nobody waits for any more | Stay in the surface's list, or on its prompt, after the agent has gone or the hub has given up on it: approved later, it gives the page a session or runs an action for nobody, or for an agent that was told `E_TIMEOUT` or `E_CONSENT` | When an agent whose attach waits leaves the hub, and when the hub stops waiting for an attach the surface did not answer, the hub sends the surface `detach {why:"hub"}` for that agent (T32); the surface then drops its prompt and its entries. An agent on 0.1, which the surface should keep out of its list (`v`), has such an attach withdrawn the moment it is answered `E_WAITING`. The hub cannot withdraw a single action (below) | 8, 13 |
 | T87 | A rule the person ticked on the attach card, reported right behind the attach answer | Arrive at the hub before the hub has taken the answer in, over a link that delivers both in one turn, and be dropped as a report for a grant that does not exist, so that the agent runs under a rule the hub never recorded | A report of a level, a rule, a scope switch or a relay switch for an attach the hub is waiting on is kept, up to 32 per attach, and handled once the grant is recorded, as if it had come after, as one change of the person's, so that the replay does not trip the bound on live changes and end the grant just approved; an attach that ends without a grant drops them | 13 |
+| T88 | Any web page, or another browser extension | Open a carried socket (SPEC 3) and state an origin of its choice, to be listed at the hub as a tab of another site | A carried socket opens only for an `Origin` that is, character for character, one of the hub's carriers. The browser writes that header, for a page and for an extension alike, and neither can send another's. The list takes the origins of extensions, each written out: a pattern, `*`, a web origin, `file://` or `null` there is a configuration error, never "any". A request that states no origin, two, or one that is not well formed is refused before the upgrade; a host with `*` in it is not well formed. A carrier's own origin opens no ordinary socket | 1, 4 |
+| T89 | A local process | Send a carrier's `Origin` itself and pose as a tab of any site, also one no allowlist names | Nothing on a socket tells such a process from the extension, as nothing tells it from a browser (T5), and with a carrier listed the site it names need not be on the allowlist. What it gets is a place in the hub's list under that name, not the tab: an agent that attaches there talks to that process. Such a surface is never `verified` without a surface key, the agent's tools say so first (T44), and `chat-serve` does not serve it unless told to (T55). A key for `browser-tab` with `requireKey` refuses it. The `connect` record carries the carrier (`via`) next to the origin that was stated. Listed below | 4, 13 |
+| T90 | The own scripts of a page in a tab that was handed over with the extension | Reach the driver, speak on its port to the extension, read a surface key, or state another origin for the page | The driver runs in the world of the extension's content scripts: the page's scripts share the document with it and none of its objects, as in an adopted Electron app (T61). A port to the extension can be opened from that world only; the extension declares nothing a page can connect to. The service worker takes the tab, the frame and the origin from what the browser says about the port's sender, answers the top-level document only, and reads nothing the page side sends as an origin or an address. What the page's script can still do to the overlay is what T61 leaves: its stylesheet (T68), removing the host element, clearing timers (T75), and keeping clicks from it | 8, 10 |
+| T91 | A site that a handed-over tab goes to: a link, a redirect, a page that navigates the tab | Be driven under a hand-over the person gave for another site | The extension remembers the origin the tab had when it was handed over and compares every document that asks with it, by the URL the browser reports for that document. One of another origin gets no driver, and the tab is then not handed over any more, there or back on the first site, until the person hands it over again. The browser's own rule is the same, by its documentation: `activeTab` ends when the tab leaves the origin, and the extension can then not even run its script there. A reload, and another page of the same origin, are followed: the surface is a new one and every grant ended with the old document | 4, 11 |
+| T92 | The driver the extension loaded, after the extension has gone, was switched off or updated, or its worker stopped | Stay in the tab as a live surface | Its frames travel through the service worker and nowhere else: no worker, no socket, and the hub drops the surface. The document holds the lease of an adopted page (T64): the worker renews it every 2 s, and a document that has not heard it for 10 s hands its driver no frame and stops it for good 5 s later, by the clock. A content script whose extension is gone learns it at once from its port. "Take this tab back" tells the driver to stop for good, and it does | 11 |
+| T93 | Whoever gets a person to paste code into a console, or script that is already in a page (an XSS payload, a third-party tag), using the page code for a tab as a ready-made remote control | Point the driver at a hub of their own on another machine and drive the victim's tab from there | `ReinsTab.start` dials `ws:` on a loopback address and nothing else, whatever it is given, and the texts `reins-tab` prints never carry another address. On the victim's machine a hub admits the page only by its origin, an agent needs that hub's secret, and the page asks before any agent attaches. None of this is a defence against the script itself: script that runs in a page has that page already, without Reins (below) | 1, 2, 4 |
+| T94 | Whoever answers at the address a loader fetches the script from: the host, somebody who changed it, a local process that took the port of `reins-tab serve` first | Serve another script, which then runs in the page | A loader carries the `integrity` of this package's build of the script (SHA-384), so the browser runs the script only if its bytes are those. `--no-integrity` gives that up, and the command says so in capitals. The loader's own lines are short enough to read | 8 |
+| T95 | A web page | Use `reins-tab serve`: read something it should not, or reach it under a hostile name that resolves to this machine | It serves one file, this package's page code, which is no secret, at one path, and answers nothing else. It binds a loopback address and refuses a `Host` that is not its own loopback name with its port | 1 |
+| T96 | Any web page, at a hub that takes passes | Be let in without its person pasting anything: offer a made-up pass, one that was used on another site, or one whose time is over | A pass carries an HMAC-SHA256 under a 256-bit key that only the user's account can read, compared in constant time. Its `end` is at most ten minutes after it was made, and one that claims more is refused though the key signed it. Its first use has to come before `end`, and a pass that was used belongs to the origin that used it. A pass the hub does not take changes nothing: the page is held to the allowlist as if it had offered none. A hub without a paste key takes no pass at all, and one with `surfaceSockets: false` takes none either | 3, 4 |
+| T97 | The page a pass was pasted into. The pasted code runs in the page's own world, so its scripts can read the pass | Hand the pass to another site, or use it to stay listed at the hub after the person has closed the tab | The first use ties the pass to the origin the browser stated with it, and the hub refuses it from every other. That origin may present it for twelve hours and then never again; passes are in the hub's memory only, and a hub that starts anew knows none. What the page's scripts hold is their own site's place in the list, which the paste had just given it. Being listed is not being driven: an agent has to ask, and the person at that page is asked first | 4 |
+| T98 | A reader of the audit log, of a browser's history or of another program's command line | Find a pass there and use it | A pass is in no URL: it travels as a subprotocol of the page's socket, on loopback. The hub writes none into its audit log, where the connection is on record as `via: "pass"`. `reins-tab` prints it inside the code, on standard output, and in nothing it says about the code. One that was used is tied to its origin (T97) | 3, 13 |
 
 ## What Reins does not protect against
 
@@ -9489,10 +10085,12 @@ app's guardrails hold even behind a misconfigured hub.
   - *The app's functions.* Script that can call the app's own code does not need the
     agent, the prompt or the panel at all.
   Keep a strict Content Security Policy: what must not happen is hostile script in the
-  page. Where that cannot be ruled out and the app is an Electron app, adopt it with
-  `reins-electron` instead of embedding the driver: there the driver runs in an isolated
+  page. Where that cannot be ruled out, give the driver a world of its own instead of
+  embedding it: adopt an Electron app with `reins-electron`, or hand a browser tab over
+  with the extension ([docs/TAB.md](./tab-guide.md)). There the driver runs in an isolated
   world, with built-ins of its own, and the page's script shares the document with it
-  and none of its objects (T61). In that setting what the page's script can still do to
+  and none of its objects (T61, T90). The page code for a tab that is pasted or fetched
+  by a loader is not that: it runs in the page's own realm, like an embedded driver. In that setting what the page's script can still do to
   the overlay is what the page's stylesheet can do (T68), plus three things: remove or
   move the host element, clear timers (T75), and keep the person's clicks and keys from
   reaching the overlay at all, since a capturing listener on the window sees every event
@@ -9601,6 +10199,37 @@ app's guardrails hold even behind a misconfigured hub.
   an agent, the approval of that agent's tool calls. Adopt an app for an agent only when
   that is what you mean; otherwise adopt it without `ui` (`--scopes observe,chat`), or
   give the app a plugin that declares actions.
+- **A hub that takes tabs takes any site the person hands it.** `--allow-extension` is
+  not a list of sites: a tab of the web that the extension brings is admitted whatever
+  it shows. The person's mail and bank are a press on a button away from being a surface,
+  and an agent with `ui` then does there what the person can (above). What stands between
+  is that press, which only the person can make in the extension's own window, and the
+  consent prompt in the page. A deployment that wants a list does not list the extension,
+  and names origins.
+- **A local process that names itself as the extension.** With a carrier listed, a
+  program on the machine that sends the extension's `Origin` is admitted as a tab of any
+  site it states (T89). It does not get the real tab. It gets agents that believe they
+  are in one, unless they heed `unverified`. Give the hub a key for `browser-tab`, require
+  keys, and put the key into the extension's settings.
+- **The extension itself.** It runs the driver, sees every frame, and holds the surface
+  key when one is set. Whoever can change the folder it is loaded from changes what runs
+  in every tab the person hands over. An unpacked extension is read from that folder at
+  every start: keep it where only the person can write, as the hub's own files.
+- **A hub that takes passes takes any site its person pastes into.** `--allow-paste`, like
+  `--allow-extension`, is not a list of sites. What decides is that the code came out of
+  the person's own `reins-tab paste`, minutes ago. A deployment that wants a list does not
+  switch it on.
+- **A pass on the clipboard, before it is used.** Between printing the code and pasting
+  it, the pass lies on the clipboard, and it is in the terminal's scroll-back if it was
+  not piped. Whatever reads either within those ten minutes can use the pass first, from
+  a site of its choosing. That site is then listed at the hub, unverified, and the
+  person's own paste is refused, which their console says. What it gains is what T89
+  gains: agents that attach there talk to it. Pipe the code straight to the clipboard,
+  and paste it at once.
+- **Whoever can read the paste key.** It is a secret file of the person's account, like
+  the token file. A process of that account can make passes at will, as it can read the
+  token ("A process running as the same OS user", below). A pass lets a page in; it does
+  not put script into a page, and it answers no prompt.
 - **`null` in an allowlist.** Every sandboxed frame on every website sends
   `Origin: null`, and a connection with that origin may state any URL that has no web
   origin. A hub whose socket admits `null` without requiring surface keys admits any of
@@ -9714,7 +10343,13 @@ app's guardrails hold even behind a misconfigured hub.
   audited, and the room's transcript is kept nowhere: when the page is closed, what was
   said is gone. An agent can also push old messages out of the room by writing 200 new
   ones, at the rate the hub allows.
-- **Browser extensions** with access to the page.
+- **Browser extensions** with access to the page. Another extension that the person let
+  into a site reads it, presses in it and answers a prompt there, in a tab handed over
+  with the Reins extension as in any other.
+- **Code a person was talked into pasting.** Whoever gets someone to paste script into a
+  page's console has that page, with or without Reins. The page code for a tab adds a
+  bounded thing to that: a driver that reaches a hub on that person's own machine and no
+  other (T93).
 
 ## Browser access to loopback
 
@@ -9741,6 +10376,13 @@ behaviour here is still changing, so test your target browser.
   app origin as `Origin` (docs/ELECTRON.md has the measurements). The page's own
   Content Security Policy applies to that socket, also when the driver runs in a world
   of its own. A window that is linked over the app's port needs no network at all.
+- **A tab handed over with the extension**: the extension's service worker opens the
+  socket, not the page, so neither the page's Content Security Policy nor a permission
+  of the page is involved. In Chrome 158 the worker reached `ws://127.0.0.1` without any
+  question, from a page that forbade every connection (`npm run test:tab`). Whether a
+  browser comes to ask an extension the same question it asks a site was not looked at.
+- **Pasted code and loaders** (docs/TAB.md) open the page's own socket: everything above
+  about the page's origin applies to them.
 - **Managed devices and kiosks**: Edge documents the policies
   `LoopbackNetworkAllowedForUrls` and `LoopbackNetworkBlockedForUrls`, and the older
   `LocalNetworkAccessAllowedForUrls`. Chrome is reported to use the same names. Use
@@ -10136,6 +10778,20 @@ fixes have regression tests: the `EL-15` to `EL-18` conformance tests and the ex
 the origin is taken from the first pages is covered by unit tests and was not seen in a
 real Electron. These second fixes have not been reviewed by someone else. Electron
 support has not been run on macOS or Linux, against Hermes Desktop, or with a model.
+
+**Any tab** (the carried socket, passes, the browser extension, the page code and
+`reins-tab`; T88 to T98) has not been reviewed by anyone but its author. Its rules have
+conformance tests with the browser played by stand-ins (`CS-1` to `CS-5`, `PS-1` to
+`PS-6`, `TB-1` to `TB-3`), and `npm run test:tab` runs the extension, the pasted code,
+passes and the loaders in a real Chromium with a real hub and agent. Two things were
+found while it was written. An origin with `*` in its host counted as well formed, because
+a URL library accepts it, and is now refused (T88). And the pasted code held four
+characters outside ASCII, in two regular expressions of the driver, which a Windows
+clipboard pipe in another code page turns into other characters: the overlay would then
+have stopped escaping a quotation mark inside an agent's name, with nothing failing. That
+one was found by piping the code through a shell, not by a test; the three expressions it
+led to are escapes now, and the build refuses a bundle whose code holds such a character. What it cannot run is listed in docs/TAB.md, section 7; the first
+item there is the click that grants the extension its tab.
 
 ## Reporting
 
@@ -10546,6 +11202,7 @@ hub, and what its origin is. This guide covers:
 | An Electron app you are writing | `@offensiveadhd/reins/electron` | a `MessagePort` from the main process |
 | An Electron app somebody else wrote | `reins-electron -- <executable>` | the app's debugging connection |
 | A web app in a browser tab | the driver, as in the [README](https://github.com/offensiveadhd/reins/blob/main/README.md#make-an-app-drivable) | `ws://127.0.0.1:7346` |
+| A browser tab somebody else's site is in | the browser extension, or pasted code: [docs/TAB.md](./tab-guide.md) | the extension, or the page's own socket |
 
 Every statement here about what happens in a real Electron is marked. **Run** names the
 scenario of `npm run test:electron` that checks it (section 10): you can run the same
@@ -11942,6 +12599,477 @@ Code session; any model; Chrome; a surface key with `reins-electron --hub`;
 
 ---
 
+# Reins in any tab
+
+Page: https://reins.offensiveadhd.com/wiki/reference/tab-guide.html
+Section: Reference
+
+> Reins in a tab that was not built for it, in full: the browser extension, pasted code and loaders, what an agent can do there, and what was run in a real browser. Rendered from docs/TAB.md.
+
+A page that was built for Reins embeds the driver and declares its actions. This guide is
+about every other page: a tab that shows a site which has never heard of Reins. The driver
+is put into it from outside, the tab becomes a surface at your hub, and an agent can ask to
+attach to it. You are asked in the page first, you see the indicator while an agent is
+attached, and Pause, Stop, the panel and the chat are there as on any other surface.
+
+There are three ways to put the driver into a tab. They differ in where it runs and in who
+opens the socket to the hub, and that decides where each one works.
+
+| | The extension | Pasted code | A loader |
+|---|---|---|---|
+| What you do | load the extension once; press a button on the tab | paste about 220 KiB into the tab's console | paste, or bookmark, about 500 characters that fetch the code from a URL |
+| The driver runs in | a world of its own: the page's scripts cannot reach it | the page's own world | the page's own world |
+| The socket to the hub is opened by | the extension | the page | the page |
+| A page whose Content Security Policy forbids the connection | works | does not | does not |
+| A page whose Content Security Policy forbids other scripts | works | works | does not |
+| The hub admits the tab because | you started it with `--allow-extension <id>`, once | the code carries a pass (`--allow-paste`, once), or you named the page's origin | the same; a bookmark and a tag carry no pass |
+| It ends | when you take the tab back, the tab leaves the site, or the extension goes | with the document: a reload ends it | with the document |
+
+Use the extension unless you cannot install one. The other two are for a browser you
+cannot change, a quick look, or a page of your own that you want to try before you build
+the driver in.
+
+In a hurry? The [README's quick start](https://github.com/offensiveadhd/reins/blob/main/README.md#quick-start) is the extension in five
+steps, and nothing else. This guide is the long form.
+
+1. [The extension](#1-the-extension)
+2. [Pasted code](#2-pasted-code)
+3. [A loader: a short payload and a URL](#3-a-loader-a-short-payload-and-a-url)
+4. [What an agent can do in such a tab](#4-what-an-agent-can-do-in-such-a-tab)
+5. [Security notes](#5-security-notes)
+6. [Troubleshooting](#6-troubleshooting)
+7. [What was tested](#7-what-was-tested)
+
+Every statement here about what happens in a real browser is marked. **Run** means that
+`npm run test:tab` checks it in a real Chromium, with a real hub and a real agent (section
+7): you can run the same check. **Stand-ins** means the conformance suite checks it with
+the browser played by test doubles. **Not run** means it was written from the browser's
+documentation and never tried. No model was called anywhere.
+
+## 1. The extension
+
+### Install it
+
+The extension is part of the package, as a folder a Chromium browser loads directly. It is
+not in a browser's store.
+
+```bash
+npx --no -- reins-tab extension
+```
+
+That prints the folder (`dist/extension` of the installed package). In the browser, open
+`chrome://extensions`, switch on "Developer mode", press "Load unpacked" and choose that
+folder. `reins-tab extension --copy-to <folder>` copies it somewhere of your choice first,
+for a project whose `node_modules` comes and goes: the browser loads the folder in place
+and reads it again at every start.
+
+It asks for three permissions. The browser's documentation lists no install warning for
+any of them:
+
+| Permission | What it is for |
+|---|---|
+| `activeTab` | the tab you opened the extension's window on, and no other, until that tab leaves the site |
+| `scripting` | to run the driver in that tab |
+| `storage` | the hub's address, a surface key if you give one, and which tabs are handed over |
+
+It has no access to any site by itself, runs nothing in a page you did not hand over, and
+connects to nothing but a hub on this machine: its own Content Security Policy allows
+`ws://127.0.0.1` and `ws://localhost` and no other address.
+
+### Start a hub that takes its tabs
+
+The extension's window shows its id at the bottom, 32 letters. A hub takes tabs from the
+extension once it is told that id:
+
+```bash
+node "$HOME/.reins/reins.mjs" up --allow-extension <the id>
+```
+
+Or, by hand, in a project that has the package:
+
+```bash
+npx --no -- reins-hub --profile guarded --allow-extension <the id>
+```
+
+No `--allow-origin` is needed. A tab that the extension brings is admitted whatever site
+it shows, because you chose that tab in your own browser; what a hub admits by
+`--allow-origin` is unchanged, and a web page that opens a socket to the hub itself is
+still held to that list. **Run**: a hub started with no origin at all took the tab, and a
+hub that named the page's origin but not the extension took nothing from it.
+
+An id belongs to the folder: an unpacked extension loaded from another path has another
+id. The window shows the right command for its own id when no hub takes it (below).
+
+### Hand a tab over
+
+Open the tab, press the extension's button in the toolbar, and press "Let an agent drive
+this tab". The window says where the tab stands:
+
+| The window says | It means |
+|---|---|
+| "This tab is yours alone. No agent can see it or reach it." | not handed over |
+| `handed over`: "The hub lists this tab. An agent may now ask to connect, and you are asked in the page before it can." | the tab is a surface at the hub |
+| `no hub`: "No hub took the connection at ws://127.0.0.1:7346/." | nothing listens there, or the hub was not started with this extension's id. The window shows both commands above, with the id filled in, and a button to copy each |
+| `refused`, with the reason | the hub answered and said no: it wants a surface key, or the page is of a kind it only takes by name (below) |
+| `asking`: "A request is waiting for your answer in the page. Nothing has run." | a consent prompt is up in the tab, or a request waits in its panel |
+| "This tab cannot be handed over." | the browser's own pages, another extension's, and the store are closed to every extension |
+
+| | | |
+|---|---|---|
+| ![The extension's window on a tab that is not handed over: the tab's origin, "This tab is yours alone. No agent can see it or reach it.", the button "Let an agent drive this tab", and the extension's id](https://github.com/offensiveadhd/reins/blob/main/docs/tab/1-window-yours-alone.png) | ![The same window after the tab was handed over with no hub that takes it: "No hub took the connection", the two commands that start one with this extension's id, each with a Copy button, and "Take this tab back"](https://github.com/offensiveadhd/reins/blob/main/docs/tab/2-window-no-hub.png) | ![A page with a strict Content Security Policy, and over it the consent prompt: the agent "Tab check" wants to control this page, the warning "Unverified hub", the scopes it asks for, and Deny, Later and Allow](https://github.com/offensiveadhd/reins/blob/main/docs/tab/3-prompt-in-the-page.png) |
+| The window, on a tab that is yours alone. | Handed over, and no hub takes it: the window gives the command, with its own id. | An agent asks. The prompt is in the page, whatever the page's policy. |
+
+The pictures are from `npm run test:tab -- --shots <folder>`, against a test page on a
+loopback port.
+
+The button in the toolbar shows the same in small: `on`, `…` while there is no hub, and
+`?` while a request waits. "Take this tab back" ends it: the driver disconnects at once and
+does not come back. **Run**, every row but the last.
+
+Then an agent attaches as to any surface:
+
+```bash
+node "$HOME/.reins/reins.mjs" reins_surfaces
+node "$HOME/.reins/reins.mjs" reins_attach '{"reason":"fill in this form with me"}'   # the page asks you
+node "$HOME/.reins/reins.mjs" reins_observe
+```
+
+### What it does
+
+1. **It runs the driver in the tab you handed over, in its top document, and nowhere
+   else.** Not in a frame inside the page, not in another tab, not before you press the
+   button. **Stand-ins** (`TB-1`), and **run** for the tab that was handed over.
+2. **The driver has a world of its own.** A content script shares the document with the
+   page and none of its JavaScript objects. The page's scripts cannot reach the driver,
+   cannot speak on its port to the extension, and never see a surface key. **Run**: from
+   the page, `typeof ReinsAdopt`, `Reins`, `ReinsTab`, `__reinsOut`, `__reinsIn` and
+   `chrome.runtime` are all `undefined`.
+3. **The extension opens the socket, not the page.** The driver asks the extension's
+   service worker for a socket, and the worker dials the hub and carries the frames. So
+   the page's Content Security Policy does not matter, and the browser has no reason to
+   ask whether that site may reach programs on this device. **Run**, on a page that sends
+   `default-src 'none'; connect-src 'none'`.
+4. **It tells the hub which site the tab shows, and takes that from the browser.** The
+   worker states the origin the browser reports for the document that asked, never
+   anything the page sent. The hub believes it because the socket's `Origin` header is the
+   extension's own, which the browser writes and no page or other extension can send.
+   **Stand-ins** (`CS-5`, `CS-1`), and **run**: the hub listed the tab under the page's
+   origin, and its audit record names the extension (`via`).
+5. **It follows the tab on that site, and stops when the tab leaves it.** A reload or a
+   link to another page of the same origin gets a driver again, as a new surface; the
+   agent's grant ended with the old document and it asks again. A document of any other
+   origin gets none, and the tab is then not handed over any more, also not when it comes
+   back: only you hand it over again. **Run**, with a test extension that the browser
+   let into both sites; with the real one the browser itself ends `activeTab` when the tab
+   leaves the origin (**not run**, see section 7).
+6. **The driver lives no longer than the extension.** Its frames travel through the
+   worker and nowhere else, and the worker tells every live document every 2 s that it
+   runs. A document that has not heard it for 10 s hands its driver no frame, asks once,
+   and stops the driver for good 5 s later. That is the lease of an adopted Electron app
+   ([docs/ELECTRON.md](./electron-guide.md)), and it is decided by the clock, not by a timer the
+   page could clear. Removing or switching off the extension is noticed at once, by its
+   port closing (**not run**).
+
+### Verified, or not
+
+Without a surface key the tab's prompt and indicator say "Unverified hub", and the hub
+lists the tab as unverified. Both are true: the extension cannot tell your hub from
+another program that listens on its port, and the hub cannot tell the extension from a
+program on this machine that sends the extension's `Origin`. A key settles both. Give the
+hub one for the app id every handed-over tab uses, `browser-tab`:
+
+```bash
+npx --no -- reins-hub --profile guarded --allow-extension <the id> --surface-key browser-tab=.reins/browser-tab.key --require-key
+```
+
+Then open "Settings" in the extension's window and paste the content of that file into
+"Surface key". The key is kept in the extension's storage and handed to the driver's own
+world, never to the page's. **Run**: a hub that requires keys refused the extension
+without one (the window said `refused` and named the key), and with the key the hub listed
+the tab as verified and the prompt carried no warning.
+
+The same settings hold the hub's address, for a hub on another port. It has to be on
+`127.0.0.1` or `localhost`; anything else is refused when you save it. **Run**.
+
+### Pages it only takes by name
+
+A tab that shows a page of the web, `http:` or `https:`, is admitted because you handed it
+over. Two kinds of page are not, unless the hub also names their origin:
+
+- a local file (`file://`): every local file has that one origin, so `--allow-origin file://`
+  admits them all, and the browser lets an extension into files only after you switch on
+  "Allow access to file URLs" for it;
+- a page the browser sandboxed, whose origin is `null` whatever its address.
+
+The window then says `refused` with the reason. **Stand-ins** (`CS-3`); not run in a
+browser.
+
+## 2. Pasted code
+
+```bash
+npx --no -- reins-tab paste | clip          # Windows; pbcopy on macOS, xclip -selection clipboard on Linux
+```
+
+That puts the driver and the call that starts it on the clipboard: one line of minified
+script, about 220 KiB. The command writes the code to standard output and everything it
+has to say about it to standard error, so a pipe gets the code alone. The code is plain
+ASCII, so a pipe or a clipboard that works in another code page, as a Windows shell's
+does, cannot turn one of its characters into another. Open the tab's
+console (F12), paste, press Enter. Chrome asks you to type `allow pasting` the first time
+you paste into its console; that is the browser's own guard against pasted code, and worth
+a thought every time.
+
+### How the hub comes to admit the page
+
+Here the page opens the socket itself, and a browser tells the server at the other end
+one thing about the page that does so: its origin, `https://example.com`. It sends no id
+of the tab and nothing else that tells one page from another (**run**: three tabs against
+a server that prints what it gets). So the hub cannot see that you pasted something. It
+needs another reason to let that page in, and there are two.
+
+**A pass, in the pasted code.** Start the hub so that it takes passes, once:
+
+```bash
+node "$HOME/.reins/reins.mjs" up --allow-paste
+```
+
+By hand: `npx --no -- reins-hub --profile guarded --allow-paste`. From then on
+`reins-tab paste` puts a pass into the code it prints, and you name no site, ever. A pass
+is a short text signed with a key that only your account can read (`paste-key`, next to
+the hub's token file). The pasted code offers it when it connects, and the hub lets the
+page in, whatever site it is.
+
+- **Ten minutes.** A pass has to be used within ten minutes of being printed. Print the
+  code when you are about to paste it.
+- **One site.** Its first use ties the pass to the site it was pasted into. That site can
+  go on using it for twelve hours, which is what lets the driver connect again after a
+  dropped connection. No other site can use it at all.
+- **Nothing kept.** The hub remembers passes in memory only. Start the hub again, or
+  reload the tab after ten minutes, and you paste freshly printed code.
+
+**Run**: on a hub that named no site at all, pasted code with a pass made the tab a
+surface and an agent attached; the same pass pasted into a tab of another site let
+nothing in; neither did a pass eleven minutes old, a pass under another key, or no pass.
+
+**Or the page's origin, by name.** Without `--allow-paste`, or with `reins-tab paste
+--no-pass`, the hub has to be told the site:
+
+```bash
+node "$HOME/.reins/reins.mjs" up --allow-origin https://example.com
+```
+
+`--allow-origin "*"` admits every website. It also lets any page you open list itself at
+your hub without your pasting anything, which is what a pass is there to avoid.
+
+`reins-tab paste` says on standard error which of the two the printed code relies on, and
+why when it carries no pass (no hub running, or one that was not started with
+`--allow-paste`).
+
+### What the console says
+
+In lines that start with `[Reins]`:
+
+| The console says | It means |
+|---|---|
+| "this tab is now listed at the hub ... as a page of https://example.com" | it is a surface. `ReinsTab.stop()`, or a reload, ends it |
+| "no connection to the hub at ...; trying again", with "it did not take the pass in this code" | the pass is older than ten minutes, was first used on another site, or the hub was not started with `--allow-paste` or was started again since. Print the code again and paste that |
+| "no connection to the hub at ...; trying again" | no hub runs there, it does not admit this page, or the browser is asking in the address bar whether this site may reach programs on this device. It keeps trying |
+| "this page's Content Security Policy does not let it connect to ..." | `connect-src` forbids the socket. Pasted code cannot change that: use the extension |
+| "not started: the hub must be on this machine ..." | the code dials a hub on a loopback address and no other, whatever it is given |
+
+**Run**, all four. `reins-tab paste --full` prints the readable build instead, and
+`--hub ws://127.0.0.1:<port>` names another port.
+
+```js
+ReinsTab.start({ hub: 'ws://127.0.0.1:7346', pass, key, levels, scopes });   // all optional
+ReinsTab.stop();
+```
+
+What differs from the extension, and why it matters:
+
+- **The driver runs in the page's own world.** The page's scripts share every object
+  with it. A hostile script in that page can answer a prompt in your place, and a surface
+  key you pass is readable by all of them
+  ([docs/SECURITY.md](./security-model.md#what-reins-does-not-protect-against)). Use it on a page
+  whose script you trust as you trust the agent.
+- **It ends with the document.** A reload or a navigation takes the script away, and you
+  paste again.
+- **The page can read the pass.** It runs in the page's world too. What the page's scripts
+  get from it is their own site's place in your hub's list, which the paste had just given
+  it, for twelve hours at most. It works on no other site.
+
+## 3. A loader: a short payload and a URL
+
+The same code, fetched by a few lines instead of pasted whole. `reins-tab serve` puts it
+on a loopback port and prints the loader for it:
+
+```bash
+npx --no -- reins-tab serve
+```
+
+```
+reins-tab: serving the page code at http://127.0.0.1:7347/reins-tab.js (loopback only). ...
+(function(){var s=document.createElement("script");s.src="http://127.0.0.1:7347/reins-tab.js";s.integrity="sha384-...";s.crossOrigin="anonymous";s.onload=function(){ReinsTab.start()};s.onerror=function(){...};(document.head||document.documentElement).appendChild(s)})();
+```
+
+Paste that line into the console of the tab. **Run**: a line of 540 characters fetched
+the script and started the driver. Where the hub takes passes, the line carries one, as
+pasted code does (**run**, 628 characters); a bookmark and a tag are kept for longer than
+a pass lasts and carry none, so for those the hub has to name the site. Three more forms of the same:
+
+| Command | Prints |
+|---|---|
+| `reins-tab loader --src https://your.host/reins-tab.js` | the loader for a copy you host yourself: `dist/bundle/reins-tab.min.js`, served with `Access-Control-Allow-Origin` |
+| `reins-tab loader --bookmarklet` | the loader as the address of a bookmark: press it on any tab. **Run** |
+| `reins-tab loader --tag` | one `<script ... data-reins>` tag for a page whose HTML you can edit; the script starts by itself. **Run** |
+
+**The loader is pinned.** It carries the `integrity` of this package's build of the
+script, so the browser runs the script only if its bytes are exactly those, whoever
+answers at that address by then: another program that took the port, a host that was
+changed. **Run**: a script that differed by one line was not run, and the console said so.
+`--no-integrity` leaves the hash out and says what that means: the page then runs whatever
+that address serves, now and later.
+
+Everything section 2 says about pasted code holds here too, and one thing more: **the page
+has to be allowed to load the script.** A page whose Content Security Policy lists its own
+scripts only does not fetch it (**run**), and a page that requires Trusted Types refuses
+the line that sets the address (**not run**). There the whole code pasted into the console
+still works, and the extension works everywhere.
+
+`reins-tab serve` listens on `127.0.0.1` only, serves that one file to any page and
+nothing else, and answers only under its own loopback names. The file is no secret: it is
+this package's page code.
+
+## 4. What an agent can do in such a tab
+
+**Everything you can do in that tab with the mouse and the keyboard.** The page declared no
+actions, so an agent works through the UI tree: it sees every control the page exposes and
+can press, fill and scroll any of them. One Allow at attach covers all of it. There is no
+second question for "Send", "Buy" or "Delete", because to Reins those are buttons like any
+other, and no permission level changes that: a level decides declared actions, and such a
+page declares none. Hand a tab over for an agent only when that is what you mean.
+
+What still holds:
+
+- You are asked in the page before an agent attaches, with its name and what it asks for.
+- Password, card and one-time-code fields are never read and never typed into. **Run**:
+  the tree did not hold the value of a password field.
+- The indicator shows while an agent is attached, and Pause and Stop are on it.
+- The panel lets you switch single scopes off for an agent (no typing and clicking, say,
+  while it may still read), and holds the chat.
+- An agent that asks for less gets less: `reins_attach` with `scopes: ["observe"]` reads
+  and does not act.
+
+| Tool | In such a tab |
+|---|---|
+| `reins_observe` | the controls of the page as a tree |
+| `reins_read` | the text between them: a paragraph, a message, a region, or the page |
+| `reins_ui` | clicks, typing, selection, scrolling and keys on every exposed element |
+| `reins_cursor`, `reins_show` | the agent's cursor, toasts and highlights |
+| `reins_chat` | the Chat tab, to talk with you |
+| `reins_act` | nothing to call: the page declared no actions |
+
+## 5. Security notes
+
+The threat table of [docs/SECURITY.md](./security-model.md) has these as T88 to T95. In short:
+
+- **A hub that takes tabs takes any site you hand it.** `--allow-extension` is not a list
+  of sites. Your mail, your bank: whatever tab you press the button on becomes a surface
+  that an agent with a credential of that hub may ask for. The consent prompt is what
+  stands between; read it.
+- **A local program can pose as the extension.** It sends the extension's `Origin` and
+  states any site. It gets no real tab that way, only a place in the hub's list under a
+  name of its choice, unverified. An agent that attaches there talks to that program.
+  Surface keys are what closes this (section 1).
+- **Pasted code and a loader put the driver within reach of the page.** The extension does
+  not. On a page with script you do not trust, only the extension keeps the prompt yours.
+- **A hub that takes passes takes any site you paste into.** Like `--allow-extension`,
+  `--allow-paste` is not a list of sites. What decides is that the code came from your own
+  `reins-tab paste`, minutes ago.
+- **A pass lies on your clipboard for a while.** Whatever can read the clipboard in those
+  ten minutes can use the pass first, for one site of its choosing, and yours is then
+  refused. The console tells you so, and the consent prompt still stands before any agent.
+- **Whoever gets you to paste code into a console gets that page.** That is true of any
+  pasted code, with or without Reins. What this code adds is bounded: it dials a hub on
+  your own machine and no other, and whoever is to drive the tab needs that hub's secret.
+- **Other extensions.** One that has access to the page can read it, press in it, and
+  answer a prompt, as before.
+- **Not reviewed.** Unlike the parts listed under "Review" in the security document, this
+  one has not been examined by a reviewer that did not write it.
+
+## 6. Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| The window says `no hub` | no hub at that address, or it was started without this extension's id | run one of the two commands the window shows |
+| `no hub`, and the hub does run with `--allow-extension` | the id is another's: the extension was loaded from another folder since | copy the id from the window again |
+| The window says `refused`, "wants a surface key" | the hub requires keys, or holds one for `browser-tab` | paste the key under Settings, or start the hub without `--require-key` |
+| `refused`, "not this kind of page" | a local file, or a sandboxed page | name its origin with `--allow-origin` (section 1) |
+| "This tab cannot be handed over" on an ordinary site | an administrator's policy closes that site to extensions | none from here |
+| The tab was handed over and is not after a link | the link left the site | hand it over again there |
+| The prompt says "Unverified hub" | no surface key | section 1, "Verified, or not" |
+| The agent's grant is gone after a reload | a grant belongs to a document | the agent attaches again, and you are asked again |
+| Console: "it did not take the pass in this code" | the pass is older than ten minutes, was used on another site first, or the hub was started again | print the code again (`reins-tab paste`) and paste that |
+| `reins-tab paste` says "It carries no pass" | no hub is running, or it was not started with `--allow-paste` | `up --allow-paste`, then print the code again |
+| Console: "no connection to the hub" (pasted code without a pass) | the hub does not admit the page's origin | `up --allow-paste` and print the code again; or `up --allow-origin <origin>`, with the origin the console named |
+| Console: the Content Security Policy line | `connect-src` of the page | use the extension |
+| "the script did not load" (a loader) | nothing serves at the address, the bytes are not the pinned ones, or `script-src` | run `reins-tab serve`; print the loader again after an upgrade; or paste the whole code |
+| The browser asks whether the site may reach other apps on this device | the page itself is opening a socket to this machine (pasted code, a loader) | allow it for that site, or use the extension, which does not make the page ask |
+
+## 7. What was tested
+
+`npm run test:tab` runs [`scripts/tab-check.mjs`](https://github.com/offensiveadhd/reins/blob/main/scripts/tab-check.mjs) in a Chromium
+it finds on the machine (`REINS_CHROMIUM` names another). It is not part of `npm test`:
+
+```bash
+npm run build
+npm run test:tab
+npm run test:tab -- --require          # fail, not skip, when no Chromium is found
+npm run test:tab -- --shots <folder>   # also save pictures of the extension's window and of a prompt
+```
+
+It starts the browser with a profile of its own and a debugging pipe, loads the extension
+through that pipe, serves test pages on a loopback port, starts real hubs in-process and
+connects a real agent with the SDK. It needs a person, to press the extension's buttons and
+to answer the prompt: it plays one with real mouse and keyboard input, and finds the
+prompt's Allow and Deny through the accessibility tree. Nothing is installed into your own
+browser profile.
+
+26 checks, all passing on Windows 11 with Chrome 158.0.8127.90, headless: 13 for the
+extension, 3 for pasted code, 4 for passes, 5 for loaders, and one for what a server
+learns about the tab that connects to it.
+
+**What it cannot do, and so what was not run:**
+
+- **The click on the toolbar button.** That gesture is what grants `activeTab`, and nothing
+  on a debugging connection makes it. The extension under test is therefore the real one
+  with one change to its manifest: `host_permissions` for `127.0.0.1` and `localhost`,
+  which lets it into the check's pages without the gesture. Its window is opened as a page
+  with the tab named in the address. Everything from the press on "Let an agent drive
+  this tab" onwards is the real thing. That `activeTab` is granted by the click, lasts
+  while the tab stays on the origin and ends when it leaves is the browser's documented
+  behaviour, not something this check saw. Load the extension and press the button once
+  yourself.
+- **Removing, switching off or updating the extension** while a tab is handed over.
+- **Local files and sandboxed pages**, in a browser.
+- **A page that requires Trusted Types**, with a loader.
+- **A public `https:` page.** The check's pages are served from loopback, where the
+  browser asks nothing before a page reaches this machine. What Chrome asks of a public
+  site that opens a socket to `127.0.0.1` (pasted code, a loader) is in
+  [docs/SECURITY.md](./security-model.md#browser-access-to-loopback). The extension's worker
+  opened its socket without any question in this run.
+- **Edge, Brave and other Chromium browsers; Firefox and Safari.** The extension is
+  Manifest V3 for Chromium. The hub also takes the origin of a Firefox or a Safari
+  extension as a carrier; no such extension exists here.
+- **A browser whose extensions an administrator manages.**
+
+The conformance suite covers the rules with stand-ins for the browser: `CS-1` to `CS-5`
+for the carried socket and `PS-1` to `PS-6` for passes (section 3 of the specification),
+and `TB-1` to `TB-3` for the extension and the page code (section 15).
+
+
+---
+
 # Writing another implementation
 
 Page: https://reins.offensiveadhd.com/wiki/implementers/writing-an-implementation.html
@@ -12065,6 +13193,9 @@ requirement to its spec section and its tests.
 | `electron.test.ts` | The Electron port of section 3 and `reins-electron` of section 15. Electron is played by the stand-ins in `lib/electron.ts`: no Electron is installed or started. |
 | `electron-page.test.ts` | How long the driver of an adopted page lives: the real page glue and driver in happy-dom, against the real injector and broker, with the browser between them played by `lib/electron.ts`. |
 | `requirements.json` | `{ id, section, text, quotes?, tests }` per requirement. `quotes` are exact substrings of the MUST / MUST NOT / SHALL sentences an entry covers. |
+| `carried.test.ts` | Section 3, "Carried socket" (`CS-1` to `CS-4`): raw sockets that send the `Origin` header of a browser extension and state a page's origin in the request target, against a hub that lists that extension as a carrier, one that does not, and one that requires surface keys. |
+| `pass.test.ts` | Section 3, "A page with a pass" (`PS-2` to `PS-6`): raw sockets that send a page's `Origin` and offer a pass as a second subprotocol, against a hub that takes passes and whose clock the test moves: a forged one, a late one, one used from a second origin, one whose twelve hours are over, and what the audit log holds of it. `PS-1`, the driver's side, is in `tab.test.ts`. |
+| `tab.test.ts` | The carrier's side of the same (`CS-5`) and `@reins/tab` of section 15 (`TB-1` to `TB-3`): the extension's service worker with the browser played by the stand-ins in `lib/tab.ts` (tabs, the ports of content scripts, sockets), and the page code's refusal of a hub that is not on a loopback address, in happy-dom. No browser is started: `npm run test:tab` does that, apart from this suite. |
 | `requirements.test.ts` | Fails if a normative sentence or a section 14 rule has no entry, if a quote no longer occurs in the spec, or if an entry names a test that does not exist. |
 | `lib/` | Helpers: the raw wire client, hub and surface harnesses, an independent canonical-JSON function, and the spec and test-name extractors used by the meta-test. |
 
@@ -12559,7 +13690,7 @@ Ids are grouped by prefix: `TR` transports, `FR` framing, `HS` handshake, `RQ` r
 
 What the suite does not check, or only partly, is listed under "Coverage limits" in [The conformance suite](./conformance-suite.md#coverage-limits).
 
-241 requirements, checked by 487 test references. Each entry gives the requirement, the sentences of the specification it covers, word for word, and the tests that check it. The section headings link to the specification.
+255 requirements, checked by 504 test references. Each entry gives the requirement, the sentences of the specification it covers, word for word, and the tests that check it. The section headings link to the specification.
 
 ## Section 3: Transports
 
@@ -12678,6 +13809,100 @@ reins-electron vouches for a page only when it holds the debugging connection al
 > MUST NOT vouch for a page it adopted through a debugging port
 
 Tests: `EL-16 over a debugging pipe the hub lists an adopted page as verified, and the page takes its hub as verified`, `EL-16 through a debugging port neither does: the hub lists the page as unverified, and its prompt says "Unverified hub"`, `EL-16 a page adopted through a debugging port gets no surface key, and its configuration says that its hub is not to be taken as verified`
+
+#### CS-1
+
+A carried request is upgraded only when its Origin header is exactly one of the hub's carriers and it states exactly one well-formed origin.
+
+> A hub MUST refuse the upgrade of such a request unless its `Origin` header is, character for character, one of the hub's carriers
+
+Tests: `CS-1 a carried request is refused unless its Origin is one of the hub's carriers, written out`, `CS-1 a carried request that states no origin, two, or one that is not well formed is refused`, `CS-1 a list of carriers that holds a pattern or anything but an extension's origin is a configuration error`
+
+#### CS-2
+
+The origin a carrier stated is the origin of the connection, and a carried connection takes the surface role only.
+
+> It MUST take the stated origin as the origin of that connection
+>
+> it MUST give the connection the surface role only
+
+Tests: `CS-2 a carried surface is listed under the origin its carrier stated, and its URL has to have that origin`, `CS-2 a hello with role agent on a carried socket is answered bye E_ORIGIN`
+
+#### CS-3
+
+A carried page of the web is admitted by the listing of its carrier; one of any other origin only when the surface allowlist names that origin.
+
+> A carried page of any other origin (`file://`, `null`, an app's) MUST be refused with `E_ORIGIN` unless the allowlist names that origin
+
+Tests: `CS-3 a carried page of the web is admitted though no allowlist entry names it; file://, null and an app origin only when one does`
+
+#### CS-4
+
+A surface that came over a carried socket is verified only by a surface key.
+
+> the hub MUST NOT list a surface that came over one as `verified` unless it proved a surface key
+
+Tests: `CS-4 a carried surface is unverified without a surface key and verified with one; the audit record names the carrier`
+
+#### CS-5
+
+A carrier states the origin its browser reports for the document that asked, never one the page sent, and dials a hub on a loopback address only.
+
+> A carrier MUST state the origin its browser reports for the document that asked for the socket
+
+Tests: `CS-5 the extension states the origin the browser reports for the document, whatever the page sends, and dials a loopback hub only`
+
+#### PS-1
+
+A pass travels as a second subprotocol of the page's socket, never in a URL.
+
+> A pass MUST NOT be put into a URL
+
+Tests: `PS-1 the driver offers its pass as a second subprotocol of its socket, and never in the address it dials`
+
+#### PS-2
+
+The hub takes a pass only when its mac verifies under the hub's key and its end is no more than ten minutes ahead.
+
+> The hub MUST take a pass only when its mac verifies under the hub's key
+
+Tests: `PS-2 a pass that was not signed with the hub's key, or that claims to last longer than ten minutes, admits nothing`
+
+#### PS-3
+
+A pass is first used before its end; that use ties it to the origin the browser stated, which alone may present it again, for twelve hours.
+
+> The first use of a pass MUST come before its `end`
+>
+> from then on the hub MUST refuse it from every other origin
+
+Tests: `PS-3 a pass is good for a first use within ten minutes, then for the origin that used it and no other, for twelve hours`
+
+#### PS-4
+
+A pass admits a page of the web whatever the allowlist names; a page of any other origin has to be on the allowlist, with a pass or without.
+
+> a page of any other origin MUST be on the allowlist to be admitted, with a pass or without
+
+Tests: `PS-4 a pass admits a page of the web that no allowlist entry names; file://, null and an app origin only when one does`
+
+#### PS-5
+
+A connection admitted by a pass takes the surface role only, and its surface is verified only by a surface key.
+
+> The hub MUST give a connection that was admitted by a pass the surface role only
+>
+> MUST NOT list its surface as `verified` unless it proved a surface key
+
+Tests: `PS-5 a connection admitted by a pass takes the surface role only, and its surface is verified only by a surface key`
+
+#### PS-6
+
+The hub writes no pass into its audit log; the connect record says that a pass admitted the page.
+
+> The hub MUST NOT write a pass into its audit log
+
+Tests: `PS-6 the audit log says that a pass admitted the page, and holds nothing of the pass`
 
 ## Section 4: Framing
 
@@ -13853,6 +15078,32 @@ Tests: `EL-17 with --debug-port the app is the browser behind the port: a starte
 
 Tests: `EL-18 --match names an origin, or a URL and what lies under it: a document does not match because its URL contains the text`
 
+#### TB-1
+
+The extension runs the driver only in the top-level document of a tab the person handed over in the extension's own window, and ends it for good when the person takes the tab back.
+
+> The extension MUST run the driver only in the top-level document of a tab that the person handed over in the extension's own window
+>
+> MUST end that driver for good when the person takes the tab back
+
+Tests: `TB-1 a document gets a driver only in a tab the person handed over, only as the top-level document, and is told to stop when the tab is taken back`
+
+#### TB-2
+
+A document of another origin than the tab had when it was handed over gets no driver, and the tab is then no longer handed over.
+
+> A document of any other origin MUST NOT be given a driver
+
+Tests: `TB-2 a tab that shows a document of another origin gets no driver and is no longer handed over`
+
+#### TB-3
+
+The page code for a tab dials a hub on a loopback address only, whatever it is given.
+
+> `ReinsTab.start` MUST NOT dial a hub that is not on a loopback address
+
+Tests: `TB-3 the page code and the texts that start it refuse a hub that is not on a loopback address`
+
 ## Section 13: Hub behaviour
 
 [Read section 13 of the specification](../reference/specification.md#13-hub-behaviour).
@@ -14318,6 +15569,7 @@ Reins is developed in one repository, [offensiveadhd/reins](https://github.com/o
 | [`packages/mcp`](https://github.com/offensiveadhd/reins/tree/main/packages/mcp) | The MCP adapter and the `reins-mcp` command. |
 | [`packages/kit`](https://github.com/offensiveadhd/reins/tree/main/packages/kit) | The single entry point for browser projects. |
 | [`packages/electron`](https://github.com/offensiveadhd/reins/tree/main/packages/electron) | Electron: a window as a surface over a `MessagePort`, and the `reins-electron` command. |
+| [`packages/tab`](https://github.com/offensiveadhd/reins/tree/main/packages/tab) | Any tab: the browser extension, the page code to paste or load, and the `reins-tab` command. |
 | [`conformance`](https://github.com/offensiveadhd/reins/tree/main/conformance) | The conformance suite and test vectors. |
 | [`examples/kiosk`](https://github.com/offensiveadhd/reins/tree/main/examples/kiosk) | Brew Kiosk, the demo app, a scripted agent, and the in-tab example. |
 | [`examples/electron`](https://github.com/offensiveadhd/reins/tree/main/examples/electron) | Notes, an Electron app that is a surface, and the same app adopted. Installs Electron by itself; not a workspace. |
@@ -14337,6 +15589,7 @@ npm test               # every test
 npm run test:conformance
 npm run test:package   # pack, install into an empty project, import, type-check
 npm run test:electron  # opt-in: a real Electron, after npm install in examples/electron
+npm run test:tab       # opt-in: the extension, pasted code and loaders in a real Chromium
 ```
 
 CI runs all of these on Ubuntu and Windows. Tests run against the package sources, so no build is needed before `npm test`.
@@ -14446,8 +15699,18 @@ await driver.connect();
 usage: reins-hub [--port 7346] [--profile open|guarded|kiosk] [--allow-origin <origin>]...
                  [--config hub.json] [--token-file <path>] [--audit <path>] [--audit-key-file <path>]
                  [--surface-key <appId>=<path>]... [--require-key] [--no-announce]
-                 [--agent <kid>=<path>]... [--no-surface-sockets]
+                 [--agent <kid>=<path>]... [--no-surface-sockets] [--allow-extension <id>]...
+                 [--allow-paste] [--paste-key-file <path>]
 
+--allow-paste lets a page in that carries a pass: the code that "reins-tab paste" prints
+for a tab's console holds one, made on this machine and good for ten minutes and one
+site. Such a page is admitted when it is a page of the web, also one that no
+--allow-origin names. The key that signs passes is kept in a file next to the token
+file, or in the one --paste-key-file names.
+--allow-extension lets the Reins browser extension with that id bring in tabs: the
+person hands a tab over in the browser, and the extension carries it to this hub. Such
+a tab is admitted when it shows a page of the web, also one that no --allow-origin
+names. The extension's window shows its id.
 --agent adds a credential of its own for one agent, with its key in that file (created
 when missing): the agent then starts with --kid <kid> --token-file <path>. The first
 --agent replaces the default token file; --token-file, when given too, stays the
@@ -14615,6 +15878,76 @@ Section: Community
 
 What changed in each version of the package and of the protocol it speaks. The protocol is
 specified in [docs/SPEC.md](../reference/specification.md); section 16 has the versioning rules.
+
+## Unreleased
+
+Any tab: a page that was not built for Reins becomes a surface. The protocol is still 0.2
+and no frame changed; a hub of this version takes a new kind of socket (below).
+[docs/TAB.md](../reference/tab-guide.md) is the guide.
+
+### For the person at the page
+
+- A browser extension for Chromium (`dist/extension`, loaded unpacked). Open it on a tab
+  and press "Let an agent drive this tab": that tab is then a surface at your hub, until
+  you take it back or it leaves the site. It asks for `activeTab`, `scripting` and
+  `storage`, and has no access to a site you did not open it on. The page's own scripts
+  cannot reach the driver it runs, and it works on pages whose Content Security Policy
+  forbids every connection.
+- Without the extension: `reins-tab paste` prints the driver to paste into a tab's
+  console, and `reins-tab serve` and `reins-tab loader` print a few lines that fetch it
+  from a URL instead, pinned to the hash of the build, also as a bookmark or as one
+  `<script>` tag. These run in the page's own world and open the page's own socket.
+- Pasted code needs no site named at the hub. With a hub that takes passes
+  (`--allow-paste`), `reins-tab paste` puts a pass into the code: made on your machine,
+  good for a first use within ten minutes, and from then on for the one site it was pasted
+  into, for twelve hours.
+
+### For hubs
+
+- `reins-hub --allow-extension <id>`, `surfaces.carriers` in a configuration, and
+  `reins-tools up --allow-extension <id>`: the browser extensions that may carry a tab to
+  the hub. A tab of the web that a listed extension brings is admitted whatever its
+  origin; `file://`, `null` and app origins still have to be named. Such a tab is listed
+  as unverified unless it proves a surface key (app id `browser-tab`), and its `connect`
+  record names the extension (`via`). With an extension listed, a hub under `guarded` or
+  `kiosk` needs no `--allow-origin`.
+- The carried socket is section 3 of the specification: a listed extension opens
+  `/tab?origin=<origin>`, and the hub takes the `Origin` header for who it is and the
+  query for which page it carries.
+- `reins-hub --allow-paste` (`pasteKey` in `startHub`), `--paste-key-file <path>`, and
+  `reins-tools up --allow-paste`: the hub takes a page of the web that offers a pass as a
+  second subprotocol of its socket (`reins.pass.<pass>`), whatever its origin. The key that
+  signs passes is a secret file next to the token file; the hub's announcement names the
+  file. Such a page is unverified without a surface key, its `connect` record has
+  `via: "pass"`, and no pass is written anywhere. Section 3 of the specification, "A page
+  with a pass".
+
+### For implementers
+
+- `@offensiveadhd/reins/tab` (Node): `pasteCode`, `loaderCode`, `loaderTag`, `bookmarklet`,
+  `integrity`, `serveTab`, `extensionDir`, and `Relay`, the extension's service worker
+  apart from the browser's API. `dist/bundle/reins-tab.iife.js` and `reins-tab.min.js`
+  are the page code, with the global `ReinsTab`.
+- `@offensiveadhd/reins/electron/page`: the page half of an adoption, which now also takes
+  a port in place of the two functions a debugging connection puts in its world. A
+  document that was told to stop can be started again by a later hand-over.
+- `createDriver({ pass })` offers a pass whenever the driver dials. `mintPass` and
+  `PassBook` in `@offensiveadhd/reins/hub`; `pastePass` in `@offensiveadhd/reins/tab`.
+- Conformance: `CS-1` to `CS-5` (the carried socket), `PS-1` to `PS-6` (passes) and `TB-1`
+  to `TB-3` (the extension and the page code). `npm run test:tab` runs all three ways in a
+  real Chromium.
+
+### Fixed
+
+- The bundle sizes in the README were those of an earlier build.
+- The code of every browser bundle is plain ASCII now. Three regular expressions held raw
+  characters: the two quotation marks the overlay sets around an agent's words (driver),
+  and the direction marks stripped from a name (broker). A bundler escapes such characters
+  in strings and leaves a regular expression as written, so a bundle read in another
+  encoding (a page without a charset, pasted code piped to a clipboard through a Windows
+  code page) matched other characters than these, and nothing failed. They are written as
+  escapes, the build refuses a bundle whose code holds a character outside ASCII, and
+  `reins-tab paste` escapes whatever is left in comments.
 
 ## 0.2.0
 

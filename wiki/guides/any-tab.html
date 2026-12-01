@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Any tab: drive a page that was not built for Reins · Reins</title>
+<meta name="description" content="Put the driver into a browser tab from outside, with the browser extension, a pasted line or a loader. What each of the three needs, what an agent can then do, and what holds.">
+<link rel="canonical" href="https://reins.offensiveadhd.com/wiki/guides/any-tab.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Reins">
+<meta property="og:title" content="Any tab: drive a page that was not built for Reins">
+<meta property="og:description" content="Put the driver into a browser tab from outside, with the browser extension, a pasted line or a loader. What each of the three needs, what an agent can then do, and what holds.">
+<meta property="og:url" content="https://reins.offensiveadhd.com/wiki/guides/any-tab.html">
+<meta property="og:image" content="https://reins.offensiveadhd.com/assets/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reins. Let an AI agent drive your web app. You hold the reins.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafc">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0f14">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/theme.js"></script>
+<script type="module" src="../../assets/site.js"></script>
+</head>
+<body class="page-doc">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="../../index.html" aria-label="Reins, home"><svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false"><path class="logo-rein" d="M10.6 21.4C15.6 20.6 18 17.6 18.6 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="7" cy="23.5" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/><path class="logo-cursor" d="M17 2.5v16.2l4.4-4 3.1 7 2.8-1.3-3-6.8h5.9z"/></svg><span>Reins</span></a>
+    <nav class="site-nav" id="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="../../wiki/index.html" aria-current="page">Wiki</a></li>
+        <li><a href="../../playground.html">Playground</a></li>
+        <li><a href="../../wiki/reference/specification.html">Specification</a></li>
+        <li><a href="../../wiki/reference/security-model.html">Security</a></li>
+        <li><a class="nav-gh" href="https://github.com/offensiveadhd/reins"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="none" d="M12 2.2a9.8 9.8 0 0 0-3.1 19.1c.5.1.7-.2.7-.5v-1.7c-2.7.6-3.3-1.3-3.3-1.3-.5-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.5-1.1-4.5-4.9 0-1.1.4-2 1-2.7-.1-.2-.4-1.2.1-2.6 0 0 .8-.3 2.7 1a9.3 9.3 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.6.6.7 1 1.6 1 2.7 0 3.8-2.3 4.6-4.5 4.9.4.3.7.9.7 1.8v2.7c0 .3.2.6.7.5A9.8 9.8 0 0 0 12 2.2z"/></svg><span>GitHub</span></a></li>
+      </ul>
+    </nav>
+    <div class="header-tools">
+      <button type="button" class="tool-btn search-open needs-js" data-search-open aria-haspopup="dialog" aria-keyshortcuts="/"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="tool-label">Search</span><kbd aria-hidden="true">/</kbd></button>
+      <button type="button" class="tool-btn theme-toggle needs-js" data-theme-toggle aria-label="Theme: follows your system. Change theme"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path class="icon-fill" d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+      <button type="button" class="tool-btn nav-toggle needs-js" data-nav-toggle aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="doc wrap">
+  <button type="button" class="side-toggle needs-js" data-side-toggle aria-expanded="false" aria-controls="sidebar"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></svg><span>Wiki pages</span></button>
+  <nav class="sidebar" id="sidebar" aria-label="Wiki">
+  <a class="side-home" href="../index.html">Wiki home</a>
+  <section class="side-group"><h2>Start</h2><ul><li><a href="../start/what-is-reins.html">What is Reins</a></li><li><a href="../start/quickstart.html">Quickstart</a></li><li><a href="../start/make-an-app-drivable.html">Make an app drivable</a></li><li><a href="../start/drive-from-node.html">Drive it from Node</a></li><li><a href="../start/mcp.html">Claude Code and MCP</a></li><li><a href="../start/shell-tools.html">Shell tools</a></li><li><a href="../start/in-tab.html">The in-tab shape</a></li></ul></section>
+<section class="side-group"><h2>Concepts</h2><ul><li><a href="../concepts/roles-and-trust.html">Roles and trust</a></li><li><a href="../concepts/transports-and-framing.html">Transports and framing</a></li><li><a href="../concepts/handshake.html">Handshake and sealing</a></li><li><a href="../concepts/manifest-and-prompt-card.html">Manifest and prompt card</a></li><li><a href="../concepts/grants-and-scopes.html">Grants and scopes</a></li><li><a href="../concepts/policy-profiles.html">Policy profiles</a></li><li><a href="../concepts/consent.html">Consent</a></li><li><a href="../concepts/waiting-requests.html">Requests that wait</a></li><li><a href="../concepts/human-control.html">Human control</a></li><li><a href="../concepts/permission-levels.html">Permission levels</a></li><li><a href="../concepts/observation.html">Observation</a></li><li><a href="../concepts/cursor-and-pointer-stream.html">Cursor and the pointer stream</a></li><li><a href="../concepts/rate-limits-and-capacity.html">Rate limits and capacity</a></li><li><a href="../concepts/audit-log.html">The audit log</a></li><li><a href="../concepts/chat.html">Chat</a></li></ul></section>
+<section class="side-group"><h2>Guides</h2><ul><li><a href="./kiosk-deployment.html">Kiosk deployment</a></li><li><a href="./surface-keys.html">Surface keys</a></li><li><a href="./actions-and-risk.html">Actions and risk tiers</a></li><li><a href="./chat-in-claude-code.html">Chat from a Claude Code subagent</a></li><li><a href="./chat-serve.html">Serve chat from any command-line agent</a></li><li><a href="./privacy-annotations.html">Privacy annotations</a></li><li><a href="./strict-csp.html">Running under a strict CSP</a></li><li><a href="./troubleshooting.html">Troubleshooting</a></li><li><a href="./electron.html">Electron: build it in</a></li><li><a href="./adopting-an-electron-app.html">Adopt an Electron app</a></li><li><a href="./any-tab.html" aria-current="page">Any tab</a></li><li><a href="./claude-and-hermes.html">Claude and Hermes</a></li><li><a href="./hermes-desktop-plugin.html">The Hermes Desktop plugin</a></li></ul></section>
+<section class="side-group"><h2>Reference</h2><ul><li><a href="../reference/methods.html">Methods</a></li><li><a href="../reference/events.html">Events</a></li><li><a href="../reference/error-codes.html">Error codes</a></li><li><a href="../reference/policy-fields.html">Policy fields</a></li><li><a href="../reference/limits.html">Limits</a></li><li><a href="../reference/cli.html">CLI</a></li><li><a href="../reference/sdk.html">SDK API</a></li><li><a href="../reference/protocol-versions.html">Protocol versions</a></li><li><a href="../reference/specification.html">Specification</a></li><li><a href="../reference/security-model.html">Security model</a></li><li><a href="../reference/chat-guide.html">The chat guide</a></li><li><a href="../reference/electron-guide.html">The Electron guide</a></li><li><a href="../reference/tab-guide.html">The any-tab guide</a></li></ul></section>
+<section class="side-group"><h2>Implementers</h2><ul><li><a href="../implementers/writing-an-implementation.html">Writing another implementation</a></li><li><a href="../implementers/conformance-suite.html">The conformance suite</a></li><li><a href="../implementers/test-vectors.html">Test vectors</a></li><li><a href="../implementers/requirements.html">Requirements index</a></li></ul></section>
+<section class="side-group"><h2>Community</h2><ul><li><a href="../community/contributing.html">Contributing</a></li><li><a href="../community/whats-new-0.2.html">What's new in 0.2</a></li><li><a href="../community/changelog.html">Changelog</a></li><li><a href="../community/protocol-changes.html">Proposing a protocol change</a></li><li><a href="../community/vulnerability-disclosure.html">Reporting a vulnerability</a></li><li><a href="../community/faq.html">FAQ</a></li><li><a href="../community/glossary.html">Glossary</a></li><li><a href="../community/showcase.html">Showcase</a></li></ul></section>
+</nav>
+  <main id="main" class="doc-main">
+    <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../index.html">Wiki</a></li><li><a href="../index.html#guides">Guides</a></li><li aria-current="page">Any tab</li></ol></nav>
+    <article class="prose">
+      <header class="doc-head">
+        <h1>Any tab: drive a page that was not built for Reins</h1>
+        <p class="lede">Put the driver into a browser tab from outside, with the browser extension, a pasted line or a loader. What each of the three needs, what an agent can then do, and what holds.</p>
+        
+      </header>
+      <h2 id="a-tab-becomes-a-surface">A tab becomes a surface <a class="anchor" href="#a-tab-becomes-a-surface" aria-label="Link to the section A tab becomes a surface">#</a></h2>
+<p>A page that was built for Reins embeds the driver and declares its actions. Every other page can be driven too: the driver is put into the tab from outside, the tab becomes a surface at your hub, and an agent can ask to attach to it. You are asked in the page first, you see the indicator while an agent is attached, and Pause, Stop, the <a href="../concepts/permission-levels.html">panel</a> and the <a href="../concepts/chat.html">chat</a> are there as on any other surface.</p>
+<p>There are three ways to do it. They differ in where the driver runs and in who opens the socket to the hub:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>The extension</th>
+<th>Pasted code</th>
+<th>A loader</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What you do</td>
+<td>load the extension once; press a button on the tab</td>
+<td>paste about 220 KiB into the tab's console</td>
+<td>paste, or bookmark, about 500 characters that fetch the code from a URL</td>
+</tr>
+<tr>
+<td>The driver runs in</td>
+<td>a world of its own: the page's scripts cannot reach it</td>
+<td>the page's own world</td>
+<td>the page's own world</td>
+</tr>
+<tr>
+<td>The socket to the hub is opened by</td>
+<td>the extension</td>
+<td>the page</td>
+<td>the page</td>
+</tr>
+<tr>
+<td>A page whose Content Security Policy forbids the connection</td>
+<td>works</td>
+<td>does not</td>
+<td>does not</td>
+</tr>
+<tr>
+<td>A page whose Content Security Policy forbids other scripts</td>
+<td>works</td>
+<td>works</td>
+<td>does not</td>
+</tr>
+<tr>
+<td>The hub admits the tab because</td>
+<td>you started it with <code>--allow-extension &lt;id&gt;</code>, once</td>
+<td>the code carries a pass (<code>--allow-paste</code>, once), or you named the page's origin</td>
+<td>the same; a bookmark and a tag carry no pass</td>
+</tr>
+<tr>
+<td>It ends</td>
+<td>when you take the tab back, the tab leaves the site, or the extension goes</td>
+<td>with the document: a reload ends it</td>
+<td>with the document</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use the extension unless you cannot install one.</p>
+<div class="callout callout-note" role="note"><p class="callout-title">Note</p>
+<p>The <a href="../reference/tab-guide.html">any-tab guide</a> marks every statement about a real browser. <strong>Run</strong> means <code>npm run test:tab</code> checks it in a real Chromium, with a real hub and a real agent. <strong>Stand-ins</strong> means the conformance suite checks it with the browser played by test doubles. <strong>Not run</strong> means it was written from the browser's documentation and never tried. This page keeps those marks.</p>
+</div>
+<h2 id="read-this-first">Read this first <a class="anchor" href="#read-this-first" aria-label="Link to the section Read this first">#</a></h2>
+<div class="callout callout-warning" role="note"><p class="callout-title">Warning</p>
+<p><strong>What an attached agent can do in such a tab is everything you can do there with the mouse and the keyboard.</strong> The page declared no actions, so an agent works through the UI tree: it sees every control the page exposes and can press, fill and scroll any of them. One Allow at attach covers all of it. There is no second question for &quot;Send&quot;, &quot;Buy&quot; or &quot;Delete&quot;, and no permission level changes that: a level decides declared actions, and such a page declares none.</p>
+</div>
+<p>Hand a tab over for an agent only when that is what you mean. Password, card and one-time-code fields are never read and never typed into, and the panel lets you switch single scopes off for an agent.</p>
+<h2 id="the-extension">The extension <a class="anchor" href="#the-extension" aria-label="Link to the section The extension">#</a></h2>
+<p>The extension is part of the package, as a folder a Chromium browser loads directly. It is not in a browser's store.</p>
+<div class="code" data-lang="bash"><div class="code-bar"><span class="code-lang">Shell</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>npx <span class="t-f">--no</span> -- reins-tab extension</code></pre></div>
+<p>In the browser, open <code>chrome://extensions</code>, switch on &quot;Developer mode&quot;, press &quot;Load unpacked&quot; and choose the folder the command printed. The extension asks for three permissions:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Permission</th>
+<th>What it is for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>activeTab</code></td>
+<td>the tab you opened the extension's window on, and no other, until that tab leaves the site</td>
+</tr>
+<tr>
+<td><code>scripting</code></td>
+<td>to run the driver in that tab</td>
+</tr>
+<tr>
+<td><code>storage</code></td>
+<td>the hub's address, a surface key if you give one, and which tabs are handed over</td>
+</tr>
+</tbody>
+</table></div>
+<p>Its window shows its id. Start a hub that takes tabs from it:</p>
+<div class="code" data-lang="bash"><div class="code-bar"><span class="code-lang">Shell</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>node <span class="t-s">&quot;$HOME/.reins/reins.mjs&quot;</span> up <span class="t-f">--allow-extension</span> &lt;the id&gt;</code></pre></div>
+<p>No origin has to be named. A tab the extension brings is admitted whatever site it shows, because you chose that tab in your own browser; a web page that opens a socket to the hub itself is still held to the hub's <a href="../concepts/roles-and-trust.html">allowlist</a>.</p>
+<p>Then open the extension on a tab and press &quot;Let an agent drive this tab&quot;. The window says where the tab stands:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>The window says</th>
+<th>It means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;This tab is yours alone. No agent can see it or reach it.&quot;</td>
+<td>not handed over</td>
+</tr>
+<tr>
+<td><code>handed over</code>: &quot;The hub lists this tab. An agent may now ask to connect, and you are asked in the page before it can.&quot;</td>
+<td>the tab is a surface at the hub</td>
+</tr>
+<tr>
+<td><code>no hub</code>: &quot;No hub took the connection at ws://127.0.0.1:7346/.&quot;</td>
+<td>nothing listens there, or the hub was not started with this extension's id. The window shows both commands above, with the id filled in, and a button to copy each</td>
+</tr>
+<tr>
+<td><code>refused</code>, with the reason</td>
+<td>the hub answered and said no: it wants a surface key, or the page is of a kind it only takes by name (below)</td>
+</tr>
+<tr>
+<td><code>asking</code>: &quot;A request is waiting for your answer in the page. Nothing has run.&quot;</td>
+<td>a consent prompt is up in the tab, or a request waits in its panel</td>
+</tr>
+<tr>
+<td>&quot;This tab cannot be handed over.&quot;</td>
+<td>the browser's own pages, another extension's, and the store are closed to every extension</td>
+</tr>
+</tbody>
+</table></div>
+<p>What the extension does, and what was run of it:</p>
+<ol>
+<li><strong>It runs the driver in the tab you handed over, in its top document, and nowhere
+else.</strong> Not in a frame inside the page, not in another tab, not before you press the
+button. <strong>Stand-ins</strong> (<code>TB-1</code>), and <strong>run</strong> for the tab that was handed over.</li>
+<li><strong>The driver has a world of its own.</strong> A content script shares the document with the
+page and none of its JavaScript objects. The page's scripts cannot reach the driver,
+cannot speak on its port to the extension, and never see a surface key. <strong>Run</strong>: from
+the page, <code>typeof ReinsAdopt</code>, <code>Reins</code>, <code>ReinsTab</code>, <code>__reinsOut</code>, <code>__reinsIn</code> and
+<code>chrome.runtime</code> are all <code>undefined</code>.</li>
+<li><strong>The extension opens the socket, not the page.</strong> The driver asks the extension's
+service worker for a socket, and the worker dials the hub and carries the frames. So
+the page's Content Security Policy does not matter, and the browser has no reason to
+ask whether that site may reach programs on this device. <strong>Run</strong>, on a page that sends
+<code>default-src 'none'; connect-src 'none'</code>.</li>
+<li><strong>It tells the hub which site the tab shows, and takes that from the browser.</strong> The
+worker states the origin the browser reports for the document that asked, never
+anything the page sent. The hub believes it because the socket's <code>Origin</code> header is the
+extension's own, which the browser writes and no page or other extension can send.
+<strong>Stand-ins</strong> (<code>CS-5</code>, <code>CS-1</code>), and <strong>run</strong>: the hub listed the tab under the page's
+origin, and its audit record names the extension (<code>via</code>).</li>
+<li><strong>It follows the tab on that site, and stops when the tab leaves it.</strong> A reload or a
+link to another page of the same origin gets a driver again, as a new surface; the
+agent's grant ended with the old document and it asks again. A document of any other
+origin gets none, and the tab is then not handed over any more, also not when it comes
+back: only you hand it over again. <strong>Run</strong>, with a test extension that the browser
+let into both sites; with the real one the browser itself ends <code>activeTab</code> when the tab
+leaves the origin (<strong>not run</strong>, see section 7).</li>
+<li><strong>The driver lives no longer than the extension.</strong> Its frames travel through the
+worker and nowhere else, and the worker tells every live document every 2 s that it
+runs. A document that has not heard it for 10 s hands its driver no frame, asks once,
+and stops the driver for good 5 s later. That is the lease of an adopted Electron app
+(<a href="../reference/electron-guide.html">docs/ELECTRON.md</a>), and it is decided by the clock, not by a timer the
+page could clear. Removing or switching off the extension is noticed at once, by its
+port closing (<strong>not run</strong>).</li>
+</ol>
+<h3 id="verified-or-not">Verified, or not <a class="anchor" href="#verified-or-not" aria-label="Link to the section Verified, or not">#</a></h3>
+<p>Without a surface key the tab's prompt and indicator say &quot;Unverified hub&quot;, and the hub
+lists the tab as unverified. Both are true: the extension cannot tell your hub from
+another program that listens on its port, and the hub cannot tell the extension from a
+program on this machine that sends the extension's <code>Origin</code>. A key settles both. Give the
+hub one for the app id every handed-over tab uses, <code>browser-tab</code>:</p>
+<div class="code" data-lang="bash"><div class="code-bar"><span class="code-lang">Shell</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>npx <span class="t-f">--no</span> -- reins-hub <span class="t-f">--profile</span> guarded <span class="t-f">--allow-extension</span> &lt;the id&gt; <span class="t-f">--surface-key</span> browser-tab=.reins/browser-tab.key <span class="t-f">--require-key</span></code></pre></div>
+<p>Then open &quot;Settings&quot; in the extension's window and paste the content of that file into
+&quot;Surface key&quot;. The key is kept in the extension's storage and handed to the driver's own
+world, never to the page's. <strong>Run</strong>: a hub that requires keys refused the extension
+without one (the window said <code>refused</code> and named the key), and with the key the hub listed
+the tab as verified and the prompt carried no warning.</p>
+<p>The same settings hold the hub's address, for a hub on another port. It has to be on
+<code>127.0.0.1</code> or <code>localhost</code>; anything else is refused when you save it. <strong>Run</strong>.</p>
+<p>See <a href="./surface-keys.html">Surface keys</a> for what a key proves.</p>
+<h2 id="pasted-code">Pasted code <a class="anchor" href="#pasted-code" aria-label="Link to the section Pasted code">#</a></h2>
+<div class="code" data-lang="bash"><div class="code-bar"><span class="code-lang">Shell</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>npx <span class="t-f">--no</span> -- reins-tab paste | clip          <span class="t-c"># Windows; pbcopy on macOS, xclip -selection clipboard on Linux</span></code></pre></div>
+<p>That puts the driver and the call that starts it on the clipboard: one line of minified
+script, about 220 KiB. The command writes the code to standard output and everything it
+has to say about it to standard error, so a pipe gets the code alone. The code is plain
+ASCII, so a pipe or a clipboard that works in another code page, as a Windows shell's
+does, cannot turn one of its characters into another. Open the tab's
+console (F12), paste, press Enter. Chrome asks you to type <code>allow pasting</code> the first time
+you paste into its console; that is the browser's own guard against pasted code, and worth
+a thought every time.</p>
+<h3 id="how-the-hub-comes-to-admit-the-page">How the hub comes to admit the page <a class="anchor" href="#how-the-hub-comes-to-admit-the-page" aria-label="Link to the section How the hub comes to admit the page">#</a></h3>
+<p>Here the page opens the socket itself, and a browser tells the server at the other end
+one thing about the page that does so: its origin, <code>https://example.com</code>. It sends no id
+of the tab and nothing else that tells one page from another (<strong>run</strong>: three tabs against
+a server that prints what it gets). So the hub cannot see that you pasted something. It
+needs another reason to let that page in, and there are two.</p>
+<p><strong>A pass, in the pasted code.</strong> Start the hub so that it takes passes, once:</p>
+<div class="code" data-lang="bash"><div class="code-bar"><span class="code-lang">Shell</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>node <span class="t-s">&quot;$HOME/.reins/reins.mjs&quot;</span> up <span class="t-f">--allow-paste</span></code></pre></div>
+<p>By hand: <code>npx --no -- reins-hub --profile guarded --allow-paste</code>. From then on
+<code>reins-tab paste</code> puts a pass into the code it prints, and you name no site, ever. A pass
+is a short text signed with a key that only your account can read (<code>paste-key</code>, next to
+the hub's token file). The pasted code offers it when it connects, and the hub lets the
+page in, whatever site it is.</p>
+<ul>
+<li><strong>Ten minutes.</strong> A pass has to be used within ten minutes of being printed. Print the
+code when you are about to paste it.</li>
+<li><strong>One site.</strong> Its first use ties the pass to the site it was pasted into. That site can
+go on using it for twelve hours, which is what lets the driver connect again after a
+dropped connection. No other site can use it at all.</li>
+<li><strong>Nothing kept.</strong> The hub remembers passes in memory only. Start the hub again, or
+reload the tab after ten minutes, and you paste freshly printed code.</li>
+</ul>
+<p><strong>Run</strong>: on a hub that named no site at all, pasted code with a pass made the tab a
+surface and an agent attached; the same pass pasted into a tab of another site let
+nothing in; neither did a pass eleven minutes old, a pass under another key, or no pass.</p>
+<p><strong>Or the page's origin, by name.</strong> Without <code>--allow-paste</code>, or with <code>reins-tab paste --no-pass</code>, the hub has to be told the site:</p>
+<div class="code" data-lang="bash"><div class="code-bar"><span class="code-lang">Shell</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>node <span class="t-s">&quot;$HOME/.reins/reins.mjs&quot;</span> up <span class="t-f">--allow-origin</span> https://example.com</code></pre></div>
+<p><code>--allow-origin &quot;*&quot;</code> admits every website. It also lets any page you open list itself at
+your hub without your pasting anything, which is what a pass is there to avoid.</p>
+<p><code>reins-tab paste</code> says on standard error which of the two the printed code relies on, and
+why when it carries no pass (no hub running, or one that was not started with
+<code>--allow-paste</code>).</p>
+<h3 id="what-the-console-says">What the console says <a class="anchor" href="#what-the-console-says" aria-label="Link to the section What the console says">#</a></h3>
+<p>In lines that start with <code>[Reins]</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>The console says</th>
+<th>It means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;this tab is now listed at the hub ... as a page of https://example.com&quot;</td>
+<td>it is a surface. <code>ReinsTab.stop()</code>, or a reload, ends it</td>
+</tr>
+<tr>
+<td>&quot;no connection to the hub at ...; trying again&quot;, with &quot;it did not take the pass in this code&quot;</td>
+<td>the pass is older than ten minutes, was first used on another site, or the hub was not started with <code>--allow-paste</code> or was started again since. Print the code again and paste that</td>
+</tr>
+<tr>
+<td>&quot;no connection to the hub at ...; trying again&quot;</td>
+<td>no hub runs there, it does not admit this page, or the browser is asking in the address bar whether this site may reach programs on this device. It keeps trying</td>
+</tr>
+<tr>
+<td>&quot;this page's Content Security Policy does not let it connect to ...&quot;</td>
+<td><code>connect-src</code> forbids the socket. Pasted code cannot change that: use the extension</td>
+</tr>
+<tr>
+<td>&quot;not started: the hub must be on this machine ...&quot;</td>
+<td>the code dials a hub on a loopback address and no other, whatever it is given</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Run</strong>, all four. <code>reins-tab paste --full</code> prints the readable build instead, and
+<code>--hub ws://127.0.0.1:&lt;port&gt;</code> names another port.</p>
+<div class="code" data-lang="js"><div class="code-bar"><span class="code-lang">JavaScript</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>ReinsTab.start({ hub: <span class="t-s">'ws://127.0.0.1:7346'</span>, pass, key, levels, scopes });   <span class="t-c">// all optional</span>
+ReinsTab.stop();</code></pre></div>
+<p>What differs from the extension, and why it matters:</p>
+<ul>
+<li><strong>The driver runs in the page's own world.</strong> The page's scripts share every object
+with it. A hostile script in that page can answer a prompt in your place, and a surface
+key you pass is readable by all of them
+(<a href="../reference/security-model.html#what-reins-does-not-protect-against">docs/SECURITY.md</a>). Use it on a page
+whose script you trust as you trust the agent.</li>
+<li><strong>It ends with the document.</strong> A reload or a navigation takes the script away, and you
+paste again.</li>
+<li><strong>The page can read the pass.</strong> It runs in the page's world too. What the page's scripts
+get from it is their own site's place in your hub's list, which the paste had just given
+it, for twelve hours at most. It works on no other site.</li>
+</ul>
+<h2 id="a-loader">A loader <a class="anchor" href="#a-loader" aria-label="Link to the section A loader">#</a></h2>
+<p>A few lines fetch the same code from a URL and start it. <code>reins-tab serve</code> puts it on a loopback port and prints the loader:</p>
+<div class="code" data-lang="bash"><div class="code-bar"><span class="code-lang">Shell</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>npx <span class="t-f">--no</span> -- reins-tab serve</code></pre></div>
+<p>This site publishes the same file, as it is in the package this site was built from. The loader for that copy, pinned to its hash:</p>
+<div class="code" data-lang="js"><div class="code-bar"><span class="code-lang">JavaScript</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>(<span class="t-k">function</span>(){<span class="t-k">var</span> s=document.createElement(<span class="t-s">&quot;script&quot;</span>);s.src=<span class="t-s">&quot;https://reins.offensiveadhd.com/tab/reins-tab.js&quot;</span>;s.integrity=<span class="t-s">&quot;sha384-yRBbC4TQTJJ0ZoEHIs1O856fgnhooPcgOlXp0RmDOixbqUZE5gGfvlhyNmtyXqHV&quot;</span>;s.crossOrigin=<span class="t-s">&quot;anonymous&quot;</span>;s.onload=<span class="t-k">function</span>(){ReinsTab.start()};s.onerror=<span class="t-k">function</span>(){console.error(<span class="t-s">&quot;[Reins] the script did not load: nothing answers at its address, its content is not what was pinned, or this page's Content Security Policy (script-src) forbids it&quot;</span>)};(document.head||document.documentElement).appendChild(s)})();</code></pre></div>
+<p>A new version of the package is a new file at the same address, and a new hash: take the loader from this page again after an upgrade, or the browser refuses the script. The same loader as one tag for a page whose HTML you can edit:</p>
+<div class="code" data-lang="html"><div class="code-bar"><span class="code-lang">HTML</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code><span class="t-k">&lt;script</span> <span class="t-p">src</span>=<span class="t-s">&quot;https://reins.offensiveadhd.com/tab/reins-tab.js&quot;</span> <span class="t-p">integrity</span>=<span class="t-s">&quot;sha384-yRBbC4TQTJJ0ZoEHIs1O856fgnhooPcgOlXp0RmDOixbqUZE5gGfvlhyNmtyXqHV&quot;</span> <span class="t-p">crossorigin</span>=<span class="t-s">&quot;anonymous&quot;</span> data-reins<span class="t-k">&gt;</span><span class="t-k">&lt;/script</span><span class="t-k">&gt;</span></code></pre></div>
+<p>Everything that holds for pasted code holds for a loader, and the page has to be allowed to load the script as well: under a <a href="./strict-csp.html">strict Content Security Policy</a> it is not fetched. The <a href="../reference/tab-guide.html#3-a-loader-a-short-payload-and-a-url">guide</a> has the other forms and what pinning buys.</p>
+<h2 id="what-holds-and-what-does-not">What holds, and what does not <a class="anchor" href="#what-holds-and-what-does-not" aria-label="Link to the section What holds, and what does not">#</a></h2>
+<p>The threat table of <a href="../reference/security-model.html">docs/SECURITY.md</a> has these as T88 to T95. In short:</p>
+<ul>
+<li><strong>A hub that takes tabs takes any site you hand it.</strong> <code>--allow-extension</code> is not a list
+of sites. Your mail, your bank: whatever tab you press the button on becomes a surface
+that an agent with a credential of that hub may ask for. The consent prompt is what
+stands between; read it.</li>
+<li><strong>A local program can pose as the extension.</strong> It sends the extension's <code>Origin</code> and
+states any site. It gets no real tab that way, only a place in the hub's list under a
+name of its choice, unverified. An agent that attaches there talks to that program.
+Surface keys are what closes this (section 1).</li>
+<li><strong>Pasted code and a loader put the driver within reach of the page.</strong> The extension does
+not. On a page with script you do not trust, only the extension keeps the prompt yours.</li>
+<li><strong>A hub that takes passes takes any site you paste into.</strong> Like <code>--allow-extension</code>,
+<code>--allow-paste</code> is not a list of sites. What decides is that the code came from your own
+<code>reins-tab paste</code>, minutes ago.</li>
+<li><strong>A pass lies on your clipboard for a while.</strong> Whatever can read the clipboard in those
+ten minutes can use the pass first, for one site of its choosing, and yours is then
+refused. The console tells you so, and the consent prompt still stands before any agent.</li>
+<li><strong>Whoever gets you to paste code into a console gets that page.</strong> That is true of any
+pasted code, with or without Reins. What this code adds is bounded: it dials a hub on
+your own machine and no other, and whoever is to drive the tab needs that hub's secret.</li>
+<li><strong>Other extensions.</strong> One that has access to the page can read it, press in it, and
+answer a prompt, as before.</li>
+<li><strong>Not reviewed.</strong> Unlike the parts listed under &quot;Review&quot; in the security document, this
+one has not been examined by a reviewer that did not write it.</li>
+</ul>
+<h2 id="when-it-does-not-work">When it does not work <a class="anchor" href="#when-it-does-not-work" aria-label="Link to the section When it does not work">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The window says <code>no hub</code></td>
+<td>no hub at that address, or it was started without this extension's id</td>
+<td>run one of the two commands the window shows</td>
+</tr>
+<tr>
+<td><code>no hub</code>, and the hub does run with <code>--allow-extension</code></td>
+<td>the id is another's: the extension was loaded from another folder since</td>
+<td>copy the id from the window again</td>
+</tr>
+<tr>
+<td>The window says <code>refused</code>, &quot;wants a surface key&quot;</td>
+<td>the hub requires keys, or holds one for <code>browser-tab</code></td>
+<td>paste the key under Settings, or start the hub without <code>--require-key</code></td>
+</tr>
+<tr>
+<td><code>refused</code>, &quot;not this kind of page&quot;</td>
+<td>a local file, or a sandboxed page</td>
+<td>name its origin with <code>--allow-origin</code> (section 1)</td>
+</tr>
+<tr>
+<td>&quot;This tab cannot be handed over&quot; on an ordinary site</td>
+<td>an administrator's policy closes that site to extensions</td>
+<td>none from here</td>
+</tr>
+<tr>
+<td>The tab was handed over and is not after a link</td>
+<td>the link left the site</td>
+<td>hand it over again there</td>
+</tr>
+<tr>
+<td>The prompt says &quot;Unverified hub&quot;</td>
+<td>no surface key</td>
+<td>section 1, &quot;Verified, or not&quot;</td>
+</tr>
+<tr>
+<td>The agent's grant is gone after a reload</td>
+<td>a grant belongs to a document</td>
+<td>the agent attaches again, and you are asked again</td>
+</tr>
+<tr>
+<td>Console: &quot;it did not take the pass in this code&quot;</td>
+<td>the pass is older than ten minutes, was used on another site first, or the hub was started again</td>
+<td>print the code again (<code>reins-tab paste</code>) and paste that</td>
+</tr>
+<tr>
+<td><code>reins-tab paste</code> says &quot;It carries no pass&quot;</td>
+<td>no hub is running, or it was not started with <code>--allow-paste</code></td>
+<td><code>up --allow-paste</code>, then print the code again</td>
+</tr>
+<tr>
+<td>Console: &quot;no connection to the hub&quot; (pasted code without a pass)</td>
+<td>the hub does not admit the page's origin</td>
+<td><code>up --allow-paste</code> and print the code again; or <code>up --allow-origin &lt;origin&gt;</code>, with the origin the console named</td>
+</tr>
+<tr>
+<td>Console: the Content Security Policy line</td>
+<td><code>connect-src</code> of the page</td>
+<td>use the extension</td>
+</tr>
+<tr>
+<td>&quot;the script did not load&quot; (a loader)</td>
+<td>nothing serves at the address, the bytes are not the pinned ones, or <code>script-src</code></td>
+<td>run <code>reins-tab serve</code>; print the loader again after an upgrade; or paste the whole code</td>
+</tr>
+<tr>
+<td>The browser asks whether the site may reach other apps on this device</td>
+<td>the page itself is opening a socket to this machine (pasted code, a loader)</td>
+<td>allow it for that site, or use the extension, which does not make the page ask</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-was-tested">What was tested <a class="anchor" href="#what-was-tested" aria-label="Link to the section What was tested">#</a></h2>
+<p><code>npm run test:tab</code> runs <a href="https://github.com/offensiveadhd/reins/blob/main/scripts/tab-check.mjs" class="ext"><code>scripts/tab-check.mjs</code></a> in a Chromium
+it finds on the machine (<code>REINS_CHROMIUM</code> names another). It is not part of <code>npm test</code>:</p>
+<div class="code" data-lang="bash"><div class="code-bar"><span class="code-lang">Shell</span><button type="button" class="copy" data-copy>Copy</button></div><pre><code>npm run build
+npm run test:tab
+npm run test:tab -- <span class="t-f">--require</span>          <span class="t-c"># fail, not skip, when no Chromium is found</span>
+npm run test:tab -- <span class="t-f">--shots</span> &lt;folder&gt;   <span class="t-c"># also save pictures of the extension's window and of a prompt</span></code></pre></div>
+<p>It starts the browser with a profile of its own and a debugging pipe, loads the extension
+through that pipe, serves test pages on a loopback port, starts real hubs in-process and
+connects a real agent with the SDK. It needs a person, to press the extension's buttons and
+to answer the prompt: it plays one with real mouse and keyboard input, and finds the
+prompt's Allow and Deny through the accessibility tree. Nothing is installed into your own
+browser profile.</p>
+<p>26 checks, all passing on Windows 11 with Chrome 158.0.8127.90, headless: 13 for the
+extension, 3 for pasted code, 4 for passes, 5 for loaders, and one for what a server
+learns about the tab that connects to it.</p>
+<p><strong>What it cannot do, and so what was not run:</strong></p>
+<ul>
+<li><strong>The click on the toolbar button.</strong> That gesture is what grants <code>activeTab</code>, and nothing
+on a debugging connection makes it. The extension under test is therefore the real one
+with one change to its manifest: <code>host_permissions</code> for <code>127.0.0.1</code> and <code>localhost</code>,
+which lets it into the check's pages without the gesture. Its window is opened as a page
+with the tab named in the address. Everything from the press on &quot;Let an agent drive
+this tab&quot; onwards is the real thing. That <code>activeTab</code> is granted by the click, lasts
+while the tab stays on the origin and ends when it leaves is the browser's documented
+behaviour, not something this check saw. Load the extension and press the button once
+yourself.</li>
+<li><strong>Removing, switching off or updating the extension</strong> while a tab is handed over.</li>
+<li><strong>Local files and sandboxed pages</strong>, in a browser.</li>
+<li><strong>A page that requires Trusted Types</strong>, with a loader.</li>
+<li><strong>A public <code>https:</code> page.</strong> The check's pages are served from loopback, where the
+browser asks nothing before a page reaches this machine. What Chrome asks of a public
+site that opens a socket to <code>127.0.0.1</code> (pasted code, a loader) is in
+<a href="../reference/security-model.html#browser-access-to-loopback">docs/SECURITY.md</a>. The extension's worker
+opened its socket without any question in this run.</li>
+<li><strong>Edge, Brave and other Chromium browsers; Firefox and Safari.</strong> The extension is
+Manifest V3 for Chromium. The hub also takes the origin of a Firefox or a Safari
+extension as a carrier; no such extension exists here.</li>
+<li><strong>A browser whose extensions an administrator manages.</strong></li>
+</ul>
+<p>The conformance suite covers the rules with stand-ins for the browser: <code>CS-1</code> to <code>CS-5</code>
+for the carried socket and <code>PS-1</code> to <code>PS-6</code> for passes (section 3 of the specification),
+and <code>TB-1</code> to <code>TB-3</code> for the extension and the page code (section 15).</p>
+
+    </article>
+    <footer class="doc-foot">
+      <p class="edit"><a href="https://github.com/offensiveadhd/reins/edit/main/site/wiki/guides/any-tab.md"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>Edit this page on GitHub</span></a><span class="edit-path"><code>site/wiki/guides/any-tab.md</code></span><a class="md-link" href="./any-tab.md">Markdown</a></p>
+      <nav class="pager" aria-label="Previous and next page">
+    <a class="pager-prev" href="./adopting-an-electron-app.html"><span class="pager-dir"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Previous</span><span class="pager-title">Adopt an Electron app</span></a>
+    <a class="pager-next" href="./claude-and-hermes.html"><span class="pager-dir">Next <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span class="pager-title">Claude and Hermes</span></a>
+  </nav>
+    </footer>
+  </main>
+  <aside class="toc" aria-label="On this page"><h2>On this page</h2><ol><li class="toc-2"><a href="#a-tab-becomes-a-surface">A tab becomes a surface</a></li><li class="toc-2"><a href="#read-this-first">Read this first</a></li><li class="toc-2"><a href="#the-extension">The extension</a></li><li class="toc-3"><a href="#verified-or-not">Verified, or not</a></li><li class="toc-2"><a href="#pasted-code">Pasted code</a></li><li class="toc-3"><a href="#how-the-hub-comes-to-admit-the-page">How the hub comes to admit the page</a></li><li class="toc-3"><a href="#what-the-console-says">What the console says</a></li><li class="toc-2"><a href="#a-loader">A loader</a></li><li class="toc-2"><a href="#what-holds-and-what-does-not">What holds, and what does not</a></li><li class="toc-2"><a href="#when-it-does-not-work">When it does not work</a></li><li class="toc-2"><a href="#what-was-tested">What was tested</a></li></ol></aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="../../index.html" aria-label="Reins, home"><svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false"><path class="logo-rein" d="M10.6 21.4C15.6 20.6 18 17.6 18.6 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="7" cy="23.5" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/><path class="logo-cursor" d="M17 2.5v16.2l4.4-4 3.1 7 2.8-1.3-3-6.8h5.9z"/></svg><span>Reins</span></a>
+      <p>An open protocol and a reference implementation. Protocol 0.2, package 0.2.0; this version still speaks 0.1 with a peer that knows no other. The wire format may change before 1.0.</p>
+      <p class="footer-small">Apache-2.0 licensed. This site makes no requests to any other host: no analytics, no web fonts, no embeds.</p>
+    </div>
+    <nav aria-label="Documentation">
+      <h2>Read</h2>
+      <ul>
+        <li><a href="../../wiki/start/what-is-reins.html">What is Reins</a></li>
+        <li><a href="../../wiki/start/quickstart.html">Quickstart</a></li>
+        <li><a href="../../wiki/reference/specification.html">Specification</a></li>
+        <li><a href="../../wiki/reference/security-model.html">Security model</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Build">
+      <h2>Build</h2>
+      <ul>
+        <li><a href="../../playground.html">Playground</a></li>
+        <li><a href="../../wiki/start/make-an-app-drivable.html">Make an app drivable</a></li>
+        <li><a href="../../wiki/implementers/writing-an-implementation.html">Write an implementation</a></li>
+        <li><a href="../../wiki/implementers/test-vectors.html">Test vectors</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <ul>
+        <li><a href="https://github.com/offensiveadhd/reins">GitHub</a></li>
+        <li><a href="../../wiki/community/contributing.html">Contributing</a></li>
+        <li><a href="../../wiki/community/vulnerability-disclosure.html">Report a vulnerability</a></li>
+        <li><a href="../../llms.txt">llms.txt</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>
+<dialog class="search" id="search" aria-label="Search the site">
+  <div class="search-box">
+    <label class="sr-only" for="search-input">Search the wiki and the specification</label>
+    <div class="search-field"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search the wiki and the specification" aria-controls="search-results" aria-describedby="search-status"><button type="button" class="search-close" data-search-close>Close<kbd aria-hidden="true">Esc</kbd></button></div>
+    <p class="search-status" id="search-status" role="status"></p>
+    <ol class="search-results" id="search-results"></ol>
+  </div>
+</dialog>
+</body>
+</html>
